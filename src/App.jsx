@@ -1612,6 +1612,7 @@ function App() {
                           liveSeasonTotals={liveSeasonUsable ? currentSeasonTotals : null}
                           percentileBasis={starterPercentiles}
                           liveWeeklyRows={selectLiveWeekly(defenceWeeklyByYear, nflState)}
+                          starterWeeks={leagueData.starterWeeks ?? []}
                         />
                       } />
                       <Route path="/market" element={

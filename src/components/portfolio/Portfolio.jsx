@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PlayerCell, ClickableRow, DeltaCell, PageEyebrow, LensSwitch } from '../dp/cells'
-import { lensHidden } from '../dp/lens'
+import { PlayerCell, ClickableRow, DeltaCell, PageEyebrow } from '../dp/cells'
 import { WeeklyStrip, WEEKS_STRIP_TITLE } from '../dp/WeeklyStrip'
+import { WeekSlot, WEEK_SLOT_GAP } from '../dp/WeekSlot'
 import { depthLabel } from '../../utils/depthLabel'
 import { buildStripsFromWeeklyResult } from '../../utils/weeklySeasonGrid'
 import { FrozenScroll } from '../dp/FrozenScroll'
@@ -22,7 +22,10 @@ import { rankPositionSeason } from '../../utils/seasonRanks'
 import { seasonPhase } from '../../utils/seasonPhase'
 import { rankDual, seasonLinesFromCareer, PPG_RANK_MIN_GAMES } from '../../utils/weeklyRanks'
 import { RankPair } from '../dp/RankPair'
-import { buildInSeasonUsage } from '../../utils/portfolioUsage'
+import { buildInSeasonUsage, buildLiveWeeklyUsage } from '../../utils/portfolioUsage'
+import { playedWeeklyMapsFromResult } from '../../utils/weeklyUsage'
+import { scaleCss, scaleInk } from '../../utils/percentileColour'
+import { USAGE_POOL_MIN_PLAYERS, USAGE_POOL_MIN_WEEKS } from '../../utils/usagePercentiles'
 import { seasonsWithoutWeekTeams } from '../../utils/marketWeekly'
 import { buildAvailabilityGrid, STATUS_LABEL } from '../../utils/availabilityGrid'
 import { deriveDataSeason, buildTeamMetricsTable, rankMetricsTable, lastWeekMargin } from '../../utils/environment'
@@ -61,19 +64,11 @@ import { injuryShort, OUT_STATUSES } from '../../utils/injuryStatus'
 // (from week 1) a Defences ahead card follows the offences table: this week's opponent per starting-ten
 // player and the rest of the REG schedule (myteam-m2b-defences-ahead.md). In season the Starting ten and
 // Bench carry /week's weekly score strip (M3); Defences ahead and Weakest slots use the shared PlayerCell.
+// Starting ten and Bench show every column at once — no column views (myteam-single-table.md).
 
 const VS_MEDIAN_FAR_BELOW = -4
-// Column views for Starting ten and Bench (one switch drives both, so the two tables always show the
-// same columns). Fixed on every view: slot, player, status and the key number (ROS in season, the
-// PPG pair otherwise). Every other column belongs to exactly one view; nothing is dropped — an
-// inactive view's cells stay in the DOM with `hidden` (dp/cells.jsx lensHidden).
-const PORTFOLIO_LENSES = [
-  { key: 'scoring', label: 'Scoring' },
-  { key: 'usage', label: 'Usage' },
-  { key: 'market', label: 'Market' },
-]
 const BENCH_COLLAPSED_ROWS = 10
-const EMPTY_FACTS = { last: null, posRank: null, weeks: null, played: null, missed: null, share: null, snap: null, role: null, status: null, soFar: null, ros: null, usage: null }
+const EMPTY_FACTS = { last: null, posRank: null, weeks: null, played: null, missed: null, share: null, snap: null, role: null, status: null, soFar: null, ros: null, usage: null, liveUsage: null }
 
 const INJURY_CLAUSES = [
   ['Questionable', n => `${n} questionable now`],
@@ -171,23 +166,29 @@ function PpgPairCell({ last, proj, scaleMax }) {
   )
 }
 
-const WEEK_CELL_CLASS = {
-  P: 'bg-dp-up-border',
-  D: 'bg-dp-down-bg-strong',
-  B: 'border border-dashed border-dp-slate-2',
-  X: 'border border-dashed border-dp-slate-2',
-}
-
+// Out of season GAMES: dataSeason's weeks in the shared week marks (dp/WeekSlot.jsx) — a played week is a
+// bar above the baseline (uniform height: the row carries no per-week points), a did-not-play week a red ×
+// below it, a bye a hollow circle below it, and 'X' (no game recorded — a stored bye in seasons written
+// before 'B' existed, availabilityGrid.js) a dashed baseline.
+const GAME_SLOT_KIND = { P: 'played', D: 'dnp', B: 'bye', X: 'unknown' }
+const GAME_SLOT_W = 5
+const GAME_SLOT_TRACK = 12
 function GamesStripCell({ weeks, played, missed }) {
   if (weeks === null) return <span className="text-dp-muted">—</span>
   return (
     <div className="flex items-center gap-2">
-      <div className="flex" style={{ gap: '1.5px' }}>
+      <div className="flex items-end" style={{ gap: WEEK_SLOT_GAP }}>
         {weeks.map((code, i) => (
-          <div
+          <WeekSlot
             key={i}
+            kind={GAME_SLOT_KIND[code]}
+            width={GAME_SLOT_W}
+            trackH={GAME_SLOT_TRACK}
+            barHeight={GAME_SLOT_TRACK}
+            barClassName="bg-dp-slate-2"
+            data-testid="games-slot"
+            data-code={code}
             title={`WK ${i + 1} · ${STATUS_LABEL[code]}`}
-            className={`w-[5px] h-[12px] rounded-[1px] ${WEEK_CELL_CLASS[code]}`}
           />
         ))}
       </div>
@@ -234,13 +235,24 @@ function RosCell({ ros }) {
   )
 }
 
-// In-season SHARE / SNAP: the live season's value over the prior season's in grey (D6).
+// In-season SHARE / SNAP: /week's season-so-far share, coloured by league-starter rank like /week's usage
+// cells (LineupTable.jsx UsageCell); SNAP keeps the prior season's value in grey beneath (D6), uncoloured.
 const pctText = v => `${Math.round(v * 100)}%`
-function UsageStackCell({ main, sub, subSeason }) {
+function UsageStackCell({ main, pct = null, sub = null, subSeason = null }) {
   return (
     <div>
-      <div>{main != null ? pctText(main) : <span className="text-dp-muted">—</span>}</div>
-      {sub != null && <div className="font-dp-mono text-[10.5px] text-dp-text-5">{`${subSeason} ${pctText(sub)}`}</div>}
+      <div>
+        {main == null ? <span className="text-dp-muted">—</span> : (
+          // PROVISIONAL(no-data): uncoloured usage share · pool below USAGE_POOL_MIN_PLAYERS or row below USAGE_POOL_MIN_WEEKS (usagePercentiles.js) · more completed weeks
+          <span
+            data-testid="usage-share"
+            data-pct={pct != null ? Math.round(pct * 100) : undefined}
+            className={`rounded-[3px] px-1 ${pct != null ? '' : 'text-dp-muted'}`}
+            style={pct != null ? { backgroundColor: scaleCss(pct), color: scaleInk(pct) } : undefined}
+          >{pctText(main)}</span>
+        )}
+      </div>
+      {sub != null && <div data-testid="prior-share" className="font-dp-mono text-[10.5px] text-dp-text-5">{`${subSeason} ${pctText(sub)}`}</div>}
     </div>
   )
 }
@@ -314,7 +326,7 @@ export function Portfolio({
   rosterPositions = [], scoringSettings = null, leagueName = null,
   teamContextByYear = null, gameLogsByYear = null, nflScheduleByYear = null,
   defenceAllowed = null, nflState = null, liveSeasonTotals = null, onNeedGameLogSeason = null,
-  percentileBasis = null, liveWeeklyRows = null,
+  percentileBasis = null, liveWeeklyRows = null, starterWeeks = [],
 }) {
   // §1 — ownership is the whole screen's filter, derived once.
   const ownedRows = useMemo(
@@ -461,6 +473,18 @@ export function Portfolio({
     [inSeasonLayout, factIds, liveRows, phaseLiveSeason, careerStats, dataSeason, playerMap, shareLogs]
   )
 
+  // In season SHARE/SNAP show /week's own usage and its league-starter colour (myteam-single-table.md §2):
+  // App's live weekly rows — the same Sleeper rows /week reads — over weeks before the current one.
+  // PROVISIONAL(no-data): in-season SHARE/SNAP main value absent · App's live weekly rows not yet a complete load of the live season · loadDefenceWeeklyRows resolving complete for the live season
+  const liveUsageMaps = useMemo(
+    () => (inSeasonLayout ? playedWeeklyMapsFromResult(liveWeeklyRows, phaseLiveSeason, currentWeek) : null),
+    [inSeasonLayout, liveWeeklyRows, phaseLiveSeason, currentWeek]
+  )
+  const liveWeeklyUsage = useMemo(
+    () => buildLiveWeeklyUsage({ ids: factIds, playedWeeklyMaps: liveUsageMaps, starterWeeks, playerMap }),
+    [factIds, liveUsageMaps, starterWeeks, playerMap]
+  )
+
   // Out of season SHARE/SNAP are the dataSeason line in-season shows in grey: Market's games-played share.
   const priorShareLogs = useMemo(
     () => (!inSeasonLayout && gameLogsByYear?.[dataSeason] !== undefined ? gameLogsByYear : null),
@@ -528,10 +552,10 @@ export function Portfolio({
       const role = depthLabel(p?.position, p?.depth_chart_position, p?.depth_chart_order)
       const status = p?.injury_status ? { status: p.injury_status, bodyPart: p.injury_body_part ?? null } : null
 
-      map.set(id, { last, posRank, weeks, played, missed, share, snap, role, status, soFar, ros, usage: inSeasonUsage?.get(id) ?? null })
+      map.set(id, { last, posRank, weeks, played, missed, share, snap, role, status, soFar, ros, usage: inSeasonUsage?.get(id) ?? null, liveUsage: liveWeeklyUsage.get(id) ?? null })
     }
     return map
-  }, [factIds, rowById, myLineup, rankByPos, lastRanks, liveRows, liveRanks, seasonProjections, careerStats, dataSeason, outOfSeasonUsage, playerMap, inSeasonUsage])
+  }, [factIds, rowById, myLineup, rankByPos, lastRanks, liveRows, liveRanks, seasonProjections, careerStats, dataSeason, outOfSeasonUsage, playerMap, inSeasonUsage, liveWeeklyUsage])
 
   const factsFor = useCallback(id => playerFactsById.get(id) ?? EMPTY_FACTS, [playerFactsById])
 
@@ -546,11 +570,6 @@ export function Portfolio({
     [inSeasonLayout, liveRows, leagueLineups, myRosterId]
   )
 
-  // In-season SHARE credits each week to the player's week team; the caption names seasons whose gamelogs
-  // are not complete (Market's wording).
-  const unsplitSeasons = inSeasonLayout ? seasonsWithoutWeekTeams([phaseLiveSeason, dataSeason], shareLogs) : []
-  // PROVISIONAL(heuristic): in-season SHARE credits a week to the season team when that season's gamelogs are not complete · makeWeekTeam's fallback · complete gamelogs for both seasons
-  const unsplitClause = unsplitSeasons.length > 0 ? ` Mid-season team changes are not split for ${unsplitSeasons.join(', ')}.` : ''
   // PROVISIONAL(heuristic): out-of-season SHARE credits a week to the season team when that season's gamelogs are not complete · makeWeekTeam's fallback · complete gamelogs for dataSeason
   const priorUnsplitClause = !inSeasonLayout && seasonsWithoutWeekTeams([dataSeason], priorShareLogs).length > 0 ? ` Mid-season team changes are not split for ${dataSeason}.` : ''
 
@@ -831,7 +850,6 @@ export function Portfolio({
 
   // ── §4.6 Bench ─────────────────────────────────────────────────────────────────────────────
   const [benchExpanded, setBenchExpanded] = useState(false)
-  const [lens, setLens] = useState('scoring')
 
   const starterIdSet = useMemo(
     () => new Set((myLineup?.slots ?? []).filter(s => s.player_id != null).map(s => s.player_id)),
@@ -1144,9 +1162,6 @@ export function Portfolio({
                 : 'best lineup by projected points · last season beside next'}
             </div>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-3.5">
-            <LensSwitch lenses={PORTFOLIO_LENSES} value={lens} onChange={setLens} label="Starting ten columns" />
-          </div>
           <div className="w-full flex flex-wrap gap-3.5 text-[11px] text-dp-text-5">
             {!inSeasonLayout && (
               <>
@@ -1154,18 +1169,18 @@ export function Portfolio({
                 <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-dp-up" /> {projSeason} projected</span>
               </>
             )}
-            {/* The games-strip key explains a Usage-view column, so it shows with that view. */}
             {inSeasonLayout ? (
               <>
-                <span className={`flex items-center gap-1.5 ${lensHidden('usage', lens)}`}><svg aria-hidden="true" width={8} height={8} viewBox="0 0 5 5"><path d="M1 1L4 4M4 1L1 4" stroke="var(--color-dp-missed)" strokeWidth="1.25" strokeLinecap="round" fill="none" /></svg> did not play</span>
-                <span className={`flex items-center gap-1.5 ${lensHidden('usage', lens)}`}><svg aria-hidden="true" width="8" height="8" viewBox="0 0 5 5" className="shrink-0"><circle cx="2.5" cy="2.5" r="1.75" fill="none" stroke="var(--color-dp-muted-2)" strokeWidth="1" /></svg> bye</span>
-                <span className={`flex items-center gap-1.5 ${lensHidden('usage', lens)}`}>bar height = points, colour = rank among league starters</span>
+                <span className="flex items-center gap-1.5"><svg aria-hidden="true" width={8} height={8} viewBox="0 0 5 5"><path d="M1 1L4 4M4 1L1 4" stroke="var(--color-dp-missed)" strokeWidth="1.25" strokeLinecap="round" fill="none" /></svg> did not play</span>
+                <span className="flex items-center gap-1.5"><svg aria-hidden="true" width="8" height="8" viewBox="0 0 5 5" className="shrink-0"><circle cx="2.5" cy="2.5" r="1.75" fill="none" stroke="var(--color-dp-muted-2)" strokeWidth="1" /></svg> bye</span>
+                <span className="flex items-center gap-1.5">bar height = points, colour = rank among league starters</span>
               </>
             ) : (
               <>
-                <span className={`flex items-center gap-1.5 ${lensHidden('usage', lens)}`}><span className="w-2 h-2 rounded-sm bg-dp-up-border" /> played</span>
-                <span className={`flex items-center gap-1.5 ${lensHidden('usage', lens)}`}><span className="w-2 h-2 rounded-sm bg-dp-down-bg-strong" /> missed</span>
-                <span className={`flex items-center gap-1.5 ${lensHidden('usage', lens)}`}><span className="w-2 h-2 rounded-sm border border-dashed border-dp-slate-2" /> bye or no game</span>
+                <span className="flex items-center gap-1.5"><svg aria-hidden="true" width={5} height={8} viewBox="0 0 5 8"><rect x="0" y="0" width="5" height="8" rx="1" fill="var(--color-dp-slate-2)" /></svg> played</span>
+                <span className="flex items-center gap-1.5"><svg aria-hidden="true" width={8} height={8} viewBox="0 0 5 5"><path d="M1 1L4 4M4 1L1 4" stroke="var(--color-dp-missed)" strokeWidth="1.25" strokeLinecap="round" fill="none" /></svg> did not play</span>
+                <span className="flex items-center gap-1.5"><svg aria-hidden="true" width="8" height="8" viewBox="0 0 5 5" className="shrink-0"><circle cx="2.5" cy="2.5" r="1.75" fill="none" stroke="var(--color-dp-muted-2)" strokeWidth="1" /></svg> bye</span>
+                <span className="flex items-center gap-1.5"><svg aria-hidden="true" width={8} height={8} viewBox="0 0 8 8"><line x1="0" y1="4" x2="8" y2="4" stroke="var(--color-dp-slate-2)" strokeDasharray="2 1" /></svg> bye or no game recorded</span>
               </>
             )}
           </div>
@@ -1186,8 +1201,8 @@ export function Portfolio({
                     <th className={TH_CLASS}>STATUS</th>
                     {inSeasonLayout ? (
                       <>
-                        <th className={`${TH_CLASS} ${DIVIDER} text-dp-text ${lensHidden('scoring', lens)}`}>{dataSeason ?? '—'}</th>
-                        <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>{phaseLiveSeason} so far</th>
+                        <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'}</th>
+                        <th className={TH_CLASS}>{phaseLiveSeason} so far</th>
                         <th className={`${TH_CLASS} ${DIVIDER}`}>
                       <DefinitionPopover
                         term="Rest of season"
@@ -1196,19 +1211,19 @@ export function Portfolio({
                         ROS
                       </DefinitionPopover>
                     </th>
-                        <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>Δ</th>
+                        <th className={TH_CLASS}>Δ</th>
                       </>
                     ) : (
                       <>
                         <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'} → {projSeason ?? '—'} PPG</th>
-                        <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>Δ</th>
-                        <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>POS RANK</th>
+                        <th className={TH_CLASS}>Δ</th>
+                        <th className={TH_CLASS}>POS RANK</th>
                       </>
                     )}
-                    <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('usage', lens)}`} title={inSeasonLayout ? WEEKS_STRIP_TITLE : undefined}>{inSeasonLayout ? `${phaseLiveSeason} WEEKS` : `GAMES ${dataSeason}`}</th>
-                    <th className={`${TH_CLASS} ${lensHidden('usage', lens)}`}>SHARE{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
-                    <th className={`${TH_CLASS} ${lensHidden('usage', lens)}`}>SNAP{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
-                    <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('usage', lens)}`}>
+                    <th className={`${TH_CLASS} ${DIVIDER}`} title={inSeasonLayout ? WEEKS_STRIP_TITLE : undefined}>{inSeasonLayout ? `${phaseLiveSeason} WEEKS` : `GAMES ${dataSeason}`}</th>
+                    <th className={TH_CLASS}>SHARE{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
+                    <th className={TH_CLASS}>SNAP{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
+                    <th className={`${TH_CLASS} ${DIVIDER}`}>
                       <DefinitionPopover
                         term="Game script"
                         gloss={`The offence's scoring margin and pass rate over expected, blue when it suits this player's position and amber when it works against it. Team margin and pass rate are ${inSeasonLayout ? `${offenceSeason}'s regular season${offenceSeason === phaseLiveSeason ? ' so far' : ''}` : "last season's regular season"}.`}
@@ -1216,9 +1231,9 @@ export function Portfolio({
                         GAME SCRIPT
                       </DefinitionPopover>
                     </th>
-                    <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('usage', lens)}`}>ROLE</th>
-                    <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('market', lens)}`}>KTC</th>
-                    <th className={`${TH_CLASS} last:pr-[18px] ${lensHidden('market', lens)}`}>2-YR RANK</th>
+                    <th className={`${TH_CLASS} ${DIVIDER}`}>ROLE</th>
+                    <th className={`${TH_CLASS} ${DIVIDER}`}>KTC</th>
+                    <th className={`${TH_CLASS} last:pr-[18px]`}>2-YR RANK</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1231,25 +1246,25 @@ export function Portfolio({
                           <td data-testid="col-status" className="px-[10px] py-2 text-dp-muted">—</td>
                           {inSeasonLayout ? (
                             <>
-                              <td data-testid="col-last" className={`px-[10px] py-2 text-dp-muted ${lensHidden('scoring', lens)}`}>—</td>
-                              <td data-testid="col-sofar" className={`px-[10px] py-2 text-dp-muted ${lensHidden('scoring', lens)}`}>—</td>
+                              <td data-testid="col-last" className="px-[10px] py-2 text-dp-muted">—</td>
+                              <td data-testid="col-sofar" className="px-[10px] py-2 text-dp-muted">—</td>
                               <td data-testid="col-ros" className="px-[10px] py-2 text-dp-muted bg-dp-accent-bg">—</td>
-                              <td data-testid="col-delta" className={`px-[10px] py-2 text-dp-muted ${lensHidden('scoring', lens)}`}>—</td>
+                              <td data-testid="col-delta" className="px-[10px] py-2 text-dp-muted">—</td>
                             </>
                           ) : (
                             <>
                               <td data-testid="col-ppg" className="px-[10px] py-2 text-dp-muted bg-dp-accent-bg">—</td>
-                              <td data-testid="col-delta" className={`px-[10px] py-2 text-dp-muted ${lensHidden('scoring', lens)}`}>—</td>
-                              <td data-testid="col-posrank" className={`px-[10px] py-2 text-dp-muted ${lensHidden('scoring', lens)}`}>—</td>
+                              <td data-testid="col-delta" className="px-[10px] py-2 text-dp-muted">—</td>
+                              <td data-testid="col-posrank" className="px-[10px] py-2 text-dp-muted">—</td>
                             </>
                           )}
-                          <td data-testid="col-games" className={`px-[10px] py-2 text-dp-muted ${lensHidden('usage', lens)}`}>—</td>
-                          <td data-testid="col-share" className={`px-[10px] py-2 text-dp-muted ${lensHidden('usage', lens)}`}>—</td>
-                          <td data-testid="col-snap" className={`px-[10px] py-2 text-dp-muted ${lensHidden('usage', lens)}`}>—</td>
-                          <td data-testid="col-script" className={`px-[10px] py-2 text-dp-muted ${lensHidden('usage', lens)}`}>—</td>
-                          <td data-testid="col-role" className={`px-[10px] py-2 text-dp-muted ${lensHidden('usage', lens)}`}>—</td>
-                          <td data-testid="col-ktc" className={`px-[10px] py-2 text-dp-muted ${lensHidden('market', lens)}`}>—</td>
-                          <td data-testid="col-2yr" className={`px-[10px] py-2 last:pr-[18px] text-dp-muted ${lensHidden('market', lens)}`}></td>
+                          <td data-testid="col-games" className="px-[10px] py-2 text-dp-muted">—</td>
+                          <td data-testid="col-share" className="px-[10px] py-2 text-dp-muted">—</td>
+                          <td data-testid="col-snap" className="px-[10px] py-2 text-dp-muted">—</td>
+                          <td data-testid="col-script" className="px-[10px] py-2 text-dp-muted">—</td>
+                          <td data-testid="col-role" className="px-[10px] py-2 text-dp-muted">—</td>
+                          <td data-testid="col-ktc" className="px-[10px] py-2 text-dp-muted">—</td>
+                          <td data-testid="col-2yr" className="px-[10px] py-2 last:pr-[18px] text-dp-muted"></td>
                         </tr>
                       )
                     }
@@ -1265,25 +1280,25 @@ export function Portfolio({
                         <td data-testid="col-status" className="px-[10px] py-2"><StatusCell status={f.status} /></td>
                         {inSeasonLayout ? (
                           <>
-                            <td data-testid="col-last" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><SeasonLineCell ppg={f.last} posRank={f.posRank} /></td>
-                            <td data-testid="col-sofar" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}>{f.soFar ? <SeasonLineCell {...f.soFar} /> : <span className="text-dp-muted">—</span>}</td>
+                            <td data-testid="col-last" className="px-[10px] py-2"><SeasonLineCell ppg={f.last} posRank={f.posRank} /></td>
+                            <td data-testid="col-sofar" className="px-[10px] py-2">{f.soFar ? <SeasonLineCell {...f.soFar} /> : <span className="text-dp-muted">—</span>}</td>
                             <td data-testid="col-ros" className="px-[10px] py-2 bg-dp-accent-bg"><RosCell ros={f.ros} /></td>
-                            <td data-testid="col-delta" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><DeltaCell delta={f.ros?.delta ?? null} /></td>
+                            <td data-testid="col-delta" className="px-[10px] py-2"><DeltaCell delta={f.ros?.delta ?? null} /></td>
                           </>
                         ) : (
                           <>
                             <td data-testid="col-ppg" className="px-[10px] py-2 bg-dp-accent-bg"><PpgPairCell last={f.last} proj={slot.points} scaleMax={scaleMaxStarters} /></td>
-                            <td data-testid="col-delta" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><DeltaCell delta={f.last != null && slot.points != null ? slot.points - f.last : null} /></td>
-                            <td data-testid="col-posrank" className={`px-[10px] py-2 font-dp-mono text-dp-text-5 text-right ${lensHidden('scoring', lens)}`}>{f.posRank ? <RankPair {...f.posRank} /> : <span className="text-dp-muted">—</span>}</td>
+                            <td data-testid="col-delta" className="px-[10px] py-2"><DeltaCell delta={f.last != null && slot.points != null ? slot.points - f.last : null} /></td>
+                            <td data-testid="col-posrank" className="px-[10px] py-2 font-dp-mono text-dp-text-5 text-right">{f.posRank ? <RankPair {...f.posRank} /> : <span className="text-dp-muted">—</span>}</td>
                           </>
                         )}
-                        <td data-testid="col-games" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}>{inSeasonLayout ? <LiveWeeksCell strip={stripByPlayer?.[row.player_id] ?? null} position={row.position} percentileBasis={percentileBasis} prior={f.usage?.prior} priorSeason={dataSeason} /> : <GamesStripCell weeks={f.weeks} played={f.played} missed={f.missed} />}</td>
-                        <td data-testid="col-share" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}>{inSeasonLayout ? <UsageStackCell main={f.usage?.live?.share} sub={f.usage?.prior?.share} subSeason={dataSeason} /> : <PctCell value={f.share} />}</td>
-                        <td data-testid="col-snap" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}>{inSeasonLayout ? <UsageStackCell main={f.usage?.live?.snap} sub={f.usage?.prior?.snap} subSeason={dataSeason} /> : <PctCell value={f.snap} />}</td>
-                        <td data-testid="col-script" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}><ScriptCell script={scriptByTeam[normalizeTeamForSchedule(row.nfl_team)] ?? null} position={row.position} /></td>
-                        <td data-testid="col-role" className={`px-[10px] py-2 font-dp-mono text-[10px] text-dp-text-2 ${lensHidden('usage', lens)}`}>{f.role ?? <span className="text-dp-muted">—</span>}</td>
-                        <td data-testid="col-ktc" className={`px-[10px] py-2 ${lensHidden('market', lens)}`}><KtcCell value={row.ktcValue} /></td>
-                        <td data-testid="col-2yr" className={`px-[10px] py-2 last:pr-[18px] ${lensHidden('market', lens)}`}><TwoYearRankCell entry={twoYearRanks.get(row.player_id) ?? null} position={row.position} /></td>
+                        <td data-testid="col-games" className="px-[10px] py-2">{inSeasonLayout ? <LiveWeeksCell strip={stripByPlayer?.[row.player_id] ?? null} position={row.position} percentileBasis={percentileBasis} prior={f.usage?.prior} priorSeason={dataSeason} /> : <GamesStripCell weeks={f.weeks} played={f.played} missed={f.missed} />}</td>
+                        <td data-testid="col-share" className="px-[10px] py-2">{inSeasonLayout ? <UsageStackCell main={f.liveUsage?.share ?? null} pct={f.liveUsage?.sharePct ?? null} /> : <PctCell value={f.share} />}</td>
+                        <td data-testid="col-snap" className="px-[10px] py-2">{inSeasonLayout ? <UsageStackCell main={f.liveUsage?.snap ?? null} pct={f.liveUsage?.snapPct ?? null} sub={f.usage?.prior?.snap} subSeason={dataSeason} /> : <PctCell value={f.snap} />}</td>
+                        <td data-testid="col-script" className="px-[10px] py-2"><ScriptCell script={scriptByTeam[normalizeTeamForSchedule(row.nfl_team)] ?? null} position={row.position} /></td>
+                        <td data-testid="col-role" className="px-[10px] py-2 font-dp-mono text-[10px] text-dp-text-2">{f.role ?? <span className="text-dp-muted">—</span>}</td>
+                        <td data-testid="col-ktc" className="px-[10px] py-2"><KtcCell value={row.ktcValue} /></td>
+                        <td data-testid="col-2yr" className="px-[10px] py-2 last:pr-[18px]"><TwoYearRankCell entry={twoYearRanks.get(row.player_id) ?? null} position={row.position} /></td>
                       </ClickableRow>
                     )
                   })}
@@ -1295,8 +1310,8 @@ export function Portfolio({
                 <summary className="cursor-pointer select-none text-dp-text-4 hover:text-dp-text-2 w-fit">How to read these columns</summary>
                 <p className="mt-1.5 leading-relaxed max-w-[960px]">
                 {inSeasonLayout
-                  ? `${dataSeason ?? '—'} and ${phaseLiveSeason} SO FAR are points per game in this league's scoring, with position rank by total points and, dimmer, by points per game (/g, among players with at least ${PPG_RANK_MIN_GAMES} games — fewer until someone at the position has played ${PPG_RANK_MIN_GAMES}); SO FAR adds games played. ROS is the preseason projection updated with this season's games — open a ROS value for how much of it is this season — and Δ is ROS minus that projection. ${phaseLiveSeason} WEEKS has one bar per completed week: height is his points that week on one scale for every player at his position (full height is a top-5% week among this league's starters there), colour is how that week ranked among this league's starters at his position — the same scale as This week. A red × below the baseline is a week he did not play, a small hollow circle below it a bye, a dashed slot a week that did not load. The grey line beneath is ${dataSeason ?? '—'}'s games played of games. SHARE and SNAP are ${phaseLiveSeason}'s so far, with ${dataSeason ?? '—'} in grey beneath. SHARE is the player's share of his team's targets (pass-catchers) or carries (backs) in the games he played, as on Market; SNAP is offensive snap share, not tracked for quarterbacks.${unsplitClause}`
-                  : `POS RANK is last season's position rank among all players at the position in this league's scoring: by total points, then, dimmer, by points per game (/g, at least ${PPG_RANK_MIN_GAMES} games). SHARE is the player's share of his team's targets (pass-catchers) or carries (backs) in the games he played, as on Market. SNAP is offensive snap share; not tracked for quarterbacks. Dashed week is a bye or a week with no game recorded.${priorUnsplitClause}`}
+                  ? `${dataSeason ?? '—'} and ${phaseLiveSeason} SO FAR are points per game in this league's scoring, with position rank by total points and, dimmer, by points per game (/g, among players with at least ${PPG_RANK_MIN_GAMES} games — fewer until someone at the position has played ${PPG_RANK_MIN_GAMES}); SO FAR adds games played. ROS is the preseason projection updated with this season's games — open a ROS value for how much of it is this season — and Δ is ROS minus that projection. ${phaseLiveSeason} WEEKS has one bar per completed week: height is his points that week on one scale for every player at his position (full height is a top-5% week among this league's starters there), colour is how that week ranked among this league's starters at his position — the same scale as This week. A red × below the baseline is a week he did not play, a small hollow circle below it a bye, a dashed slot a week that did not load. The grey line beneath is ${dataSeason ?? '—'}'s games played of games. SHARE and SNAP are ${phaseLiveSeason}'s so far over the weeks he played, as on This week: SHARE is targets ÷ team pass attempts for a WR or TE and carries ÷ team rush attempts for an RB (a quarterback has none); SNAP is offensive snaps ÷ his team's offensive snaps, with ${dataSeason ?? '—'} in grey beneath. A coloured share is how it ranks among this league's starters at his position this season, each compared on his own season share over the weeks he played: light green the top, dark purple the bottom, the same scale as ${phaseLiveSeason} WEEKS. A share stays uncoloured until he has played ${USAGE_POOL_MIN_WEEKS} games and at least ${USAGE_POOL_MIN_PLAYERS} league starters at his position have that share.`
+                  : `POS RANK is last season's position rank among all players at the position in this league's scoring: by total points, then, dimmer, by points per game (/g, at least ${PPG_RANK_MIN_GAMES} games). SHARE is the player's share of his team's targets (pass-catchers) or carries (backs) in the games he played, as on Market. SNAP is offensive snap share; not tracked for quarterbacks. In GAMES, a bar is a week he played, a red × below the baseline a week he did not play, a small hollow circle below it a bye, and a dashed slot a bye or a week with no game recorded.${priorUnsplitClause}`}
                 </p>
               </details>
               {inSeasonLayout && liveRows == null && (
@@ -1374,14 +1389,11 @@ export function Portfolio({
                 : 'same columns, sorted by projected points · the top of this list is who steps in'}
             </div>
           </div>
-          <div className="ml-auto">
-            <LensSwitch lenses={PORTFOLIO_LENSES} value={lens} onChange={setLens} label="Bench columns" />
-          </div>
           {benchRows.length > BENCH_COLLAPSED_ROWS && (
             <button
               type="button"
               data-testid="bench-toggle"
-              className="text-[11.5px] text-dp-up-text"
+              className="ml-auto text-[11.5px] text-dp-up-text"
               onClick={() => setBenchExpanded(v => !v)}
             >
               {benchExpanded ? 'show fewer' : `show all ${benchRows.length} →`}
@@ -1396,8 +1408,8 @@ export function Portfolio({
                 <th className={TH_CLASS}>STATUS</th>
                 {inSeasonLayout ? (
                   <>
-                    <th className={`${TH_CLASS} ${DIVIDER} text-dp-text ${lensHidden('scoring', lens)}`}>{dataSeason ?? '—'}</th>
-                    <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>{phaseLiveSeason} so far</th>
+                    <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'}</th>
+                    <th className={TH_CLASS}>{phaseLiveSeason} so far</th>
                     <th className={`${TH_CLASS} ${DIVIDER}`}>
                   <DefinitionPopover
                     term="Rest of season"
@@ -1406,21 +1418,21 @@ export function Portfolio({
                     ROS
                   </DefinitionPopover>
                 </th>
-                    <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>Δ</th>
-                    <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>VS MEDIAN STARTER</th>
+                    <th className={TH_CLASS}>Δ</th>
+                    <th className={TH_CLASS}>VS MEDIAN STARTER</th>
                   </>
                 ) : (
                   <>
                     <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'} → {projSeason ?? '—'} PPG</th>
-                    <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>Δ</th>
-                    <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>VS MEDIAN STARTER</th>
-                    <th className={`${TH_CLASS} ${lensHidden('scoring', lens)}`}>POS RANK</th>
+                    <th className={TH_CLASS}>Δ</th>
+                    <th className={TH_CLASS}>VS MEDIAN STARTER</th>
+                    <th className={TH_CLASS}>POS RANK</th>
                   </>
                 )}
-                <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('usage', lens)}`} title={inSeasonLayout ? WEEKS_STRIP_TITLE : undefined}>{inSeasonLayout ? `${phaseLiveSeason} WEEKS` : `GAMES ${dataSeason}`}</th>
-                <th className={`${TH_CLASS} ${lensHidden('usage', lens)}`}>SHARE{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
-                <th className={`${TH_CLASS} ${lensHidden('usage', lens)}`}>SNAP{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
-                <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('usage', lens)}`}>
+                <th className={`${TH_CLASS} ${DIVIDER}`} title={inSeasonLayout ? WEEKS_STRIP_TITLE : undefined}>{inSeasonLayout ? `${phaseLiveSeason} WEEKS` : `GAMES ${dataSeason}`}</th>
+                <th className={TH_CLASS}>SHARE{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
+                <th className={TH_CLASS}>SNAP{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
+                <th className={`${TH_CLASS} ${DIVIDER}`}>
                   <DefinitionPopover
                     term="Game script"
                     gloss={`The offence's scoring margin and pass rate over expected, blue when it suits this player's position and amber when it works against it. Team margin and pass rate are ${inSeasonLayout ? `${offenceSeason}'s regular season${offenceSeason === phaseLiveSeason ? ' so far' : ''}` : "last season's regular season"}.`}
@@ -1428,9 +1440,9 @@ export function Portfolio({
                     GAME SCRIPT
                   </DefinitionPopover>
                 </th>
-                <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('usage', lens)}`}>ROLE</th>
-                <th className={`${TH_CLASS} ${DIVIDER} ${lensHidden('market', lens)}`}>KTC</th>
-                    <th className={`${TH_CLASS} last:pr-[18px] ${lensHidden('market', lens)}`}>2-YR RANK</th>
+                <th className={`${TH_CLASS} ${DIVIDER}`}>ROLE</th>
+                <th className={`${TH_CLASS} ${DIVIDER}`}>KTC</th>
+                    <th className={`${TH_CLASS} last:pr-[18px]`}>2-YR RANK</th>
               </tr>
             </thead>
             <tbody>
@@ -1443,27 +1455,27 @@ export function Portfolio({
                     <td data-testid="col-status" className="px-[10px] py-2"><StatusCell status={f.status} /></td>
                     {inSeasonLayout ? (
                       <>
-                        <td data-testid="col-last" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><SeasonLineCell ppg={f.last} posRank={f.posRank} /></td>
-                        <td data-testid="col-sofar" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}>{f.soFar ? <SeasonLineCell {...f.soFar} /> : <span className="text-dp-muted">—</span>}</td>
+                        <td data-testid="col-last" className="px-[10px] py-2"><SeasonLineCell ppg={f.last} posRank={f.posRank} /></td>
+                        <td data-testid="col-sofar" className="px-[10px] py-2">{f.soFar ? <SeasonLineCell {...f.soFar} /> : <span className="text-dp-muted">—</span>}</td>
                         <td data-testid="col-ros" className="px-[10px] py-2 bg-dp-accent-bg"><RosCell ros={f.ros} /></td>
-                        <td data-testid="col-delta" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><DeltaCell delta={f.ros?.delta ?? null} /></td>
-                        <td data-testid="col-vsmedian" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><VsMedianCell proj={entry.proj} bar={entry.bar} /></td>
+                        <td data-testid="col-delta" className="px-[10px] py-2"><DeltaCell delta={f.ros?.delta ?? null} /></td>
+                        <td data-testid="col-vsmedian" className="px-[10px] py-2"><VsMedianCell proj={entry.proj} bar={entry.bar} /></td>
                       </>
                     ) : (
                       <>
                         <td data-testid="col-ppg" className="px-[10px] py-2 bg-dp-accent-bg"><PpgPairCell last={f.last} proj={entry.proj} scaleMax={benchScaleMax} /></td>
-                        <td data-testid="col-delta" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><DeltaCell delta={f.last != null && entry.proj != null ? entry.proj - f.last : null} /></td>
-                        <td data-testid="col-vsmedian" className={`px-[10px] py-2 ${lensHidden('scoring', lens)}`}><VsMedianCell proj={entry.proj} bar={entry.bar} /></td>
-                        <td data-testid="col-posrank" className={`px-[10px] py-2 font-dp-mono text-dp-text-5 text-right ${lensHidden('scoring', lens)}`}>{f.posRank ? <RankPair {...f.posRank} /> : <span className="text-dp-muted">—</span>}</td>
+                        <td data-testid="col-delta" className="px-[10px] py-2"><DeltaCell delta={f.last != null && entry.proj != null ? entry.proj - f.last : null} /></td>
+                        <td data-testid="col-vsmedian" className="px-[10px] py-2"><VsMedianCell proj={entry.proj} bar={entry.bar} /></td>
+                        <td data-testid="col-posrank" className="px-[10px] py-2 font-dp-mono text-dp-text-5 text-right">{f.posRank ? <RankPair {...f.posRank} /> : <span className="text-dp-muted">—</span>}</td>
                       </>
                     )}
-                    <td data-testid="col-games" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}>{inSeasonLayout ? <LiveWeeksCell strip={stripByPlayer?.[row.player_id] ?? null} position={row.position} percentileBasis={percentileBasis} prior={f.usage?.prior} priorSeason={dataSeason} /> : <GamesStripCell weeks={f.weeks} played={f.played} missed={f.missed} />}</td>
-                    <td data-testid="col-share" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}>{inSeasonLayout ? <UsageStackCell main={f.usage?.live?.share} sub={f.usage?.prior?.share} subSeason={dataSeason} /> : <PctCell value={f.share} />}</td>
-                    <td data-testid="col-snap" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}>{inSeasonLayout ? <UsageStackCell main={f.usage?.live?.snap} sub={f.usage?.prior?.snap} subSeason={dataSeason} /> : <PctCell value={f.snap} />}</td>
-                    <td data-testid="col-script" className={`px-[10px] py-2 ${lensHidden('usage', lens)}`}><ScriptCell script={scriptByTeam[normalizeTeamForSchedule(row.nfl_team)] ?? null} position={row.position} /></td>
-                    <td data-testid="col-role" className={`px-[10px] py-2 font-dp-mono text-[10px] text-dp-text-2 ${lensHidden('usage', lens)}`}>{f.role ?? <span className="text-dp-muted">—</span>}</td>
-                    <td data-testid="col-ktc" className={`px-[10px] py-2 ${lensHidden('market', lens)}`}><KtcCell value={row.ktcValue} /></td>
-                        <td data-testid="col-2yr" className={`px-[10px] py-2 last:pr-[18px] ${lensHidden('market', lens)}`}><TwoYearRankCell entry={twoYearRanks.get(row.player_id) ?? null} position={row.position} /></td>
+                    <td data-testid="col-games" className="px-[10px] py-2">{inSeasonLayout ? <LiveWeeksCell strip={stripByPlayer?.[row.player_id] ?? null} position={row.position} percentileBasis={percentileBasis} prior={f.usage?.prior} priorSeason={dataSeason} /> : <GamesStripCell weeks={f.weeks} played={f.played} missed={f.missed} />}</td>
+                    <td data-testid="col-share" className="px-[10px] py-2">{inSeasonLayout ? <UsageStackCell main={f.liveUsage?.share ?? null} pct={f.liveUsage?.sharePct ?? null} /> : <PctCell value={f.share} />}</td>
+                    <td data-testid="col-snap" className="px-[10px] py-2">{inSeasonLayout ? <UsageStackCell main={f.liveUsage?.snap ?? null} pct={f.liveUsage?.snapPct ?? null} sub={f.usage?.prior?.snap} subSeason={dataSeason} /> : <PctCell value={f.snap} />}</td>
+                    <td data-testid="col-script" className="px-[10px] py-2"><ScriptCell script={scriptByTeam[normalizeTeamForSchedule(row.nfl_team)] ?? null} position={row.position} /></td>
+                    <td data-testid="col-role" className="px-[10px] py-2 font-dp-mono text-[10px] text-dp-text-2">{f.role ?? <span className="text-dp-muted">—</span>}</td>
+                    <td data-testid="col-ktc" className="px-[10px] py-2"><KtcCell value={row.ktcValue} /></td>
+                        <td data-testid="col-2yr" className="px-[10px] py-2 last:pr-[18px]"><TwoYearRankCell entry={twoYearRanks.get(row.player_id) ?? null} position={row.position} /></td>
                   </ClickableRow>
                 )
               })}

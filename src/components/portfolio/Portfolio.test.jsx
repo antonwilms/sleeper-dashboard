@@ -615,15 +615,29 @@ describe('Fixture M', () => {
   const uProps = { ...inSeasonProps, careerStats: CS_U, liveSeasonTotals: LIVE_U }
   const PRE_2026 = { season: '2026', season_type: 'pre' }
 
-  it('T1 in season: the live season is the main usage value, the data season sits grey beneath (games-played share)', () => {
-    render(<Portfolio {...uProps} />)
+  // myteam-single-table.md §5.5 — the in-season main values come from App's weekly rows, which differ from the
+  // season-totals values above (30% share, 60% snaps).
+  const weeklyRowsFor = week => ({ week, rows: {
+    TEAM_DAL: { stats: { pass_att: 12, rush_att: 20, off_snp: 50 } },
+    w1: { team: 'DAL', stats: { gp: 1, rec_tgt: 3, off_snp: 40, tm_off_snp: 50 } },
+    q1: { team: 'DAL', stats: { gp: 1, off_snp: 45, tm_off_snp: 50 } },
+  } })
+  const weeklyProps = {
+    ...uProps,
+    liveWeeklyRows: { year: 2026, complete: true, failedWeeks: [], weeks: [1, 2, 3].map(weeklyRowsFor) },
+    starterWeeks: [1, 2, 3].map(week => ({ week, ids: ['w1', 'q1'] })),
+  }
+
+  it('T1 in season: SHARE and SNAP are the weekly values; only SNAP keeps the data season grey beneath', () => {
+    render(<Portfolio {...weeklyProps} />)
     const row3 = starterRow(3)
     const share = cell(row3, 'col-share').textContent
-    expect(share).toContain('30%')
-    expect(share).toContain('2025 33%') // games-played share; the season-total share would read 25%
-    expect(share.startsWith('30%')).toBe(true)
+    expect(share).toBe('25%')
+    expect(share).not.toContain('30%')
+    expect(share).not.toContain('2025')
     const snap = cell(row3, 'col-snap').textContent
-    expect(snap.startsWith('60%')).toBe(true)
+    expect(snap.startsWith('80%')).toBe(true)
+    expect(snap).not.toContain('60%')
     expect(snap).toContain('2025 90%')
     const games = cell(row3, 'col-games').textContent
     expect(games).not.toContain('3/3') // the live count left with the old strip (M3 §2.2)
@@ -631,10 +645,10 @@ describe('Fixture M', () => {
     expect(games).not.toContain('NaN')
   })
 
-  it('T2 a quarterback has no snap share in season', () => {
-    render(<Portfolio {...uProps} />)
-    expect(cell(starterRow(0), 'col-snap').textContent).toBe('—')
+  it('T2 a quarterback has no SHARE in season; his SNAP is This Week\'s', () => {
+    render(<Portfolio {...weeklyProps} />)
     expect(cell(starterRow(0), 'col-share').textContent).toBe('—')
+    expect(cell(starterRow(0), 'col-snap').textContent).toBe('90%')
   })
 
   it('T3 usage headers name the live season in season and the data season out of it', () => {
@@ -655,21 +669,21 @@ describe('Fixture M', () => {
     }
   })
 
-  it('T4 the legend names the live season and the unsplit caption follows the loaded gamelogs', () => {
+  it('T4 the legend names the live season and carries no unsplit caption in season', () => {
     render(<Portfolio {...uProps} />)
     const legend = screen.getByTestId('starting-ten-legend').textContent
     expect(legend).toContain(`with position rank by total points and, dimmer, by points per game (/g, among players with at least ${PPG_RANK_MIN_GAMES} games — fewer until someone at the position has played ${PPG_RANK_MIN_GAMES}); SO FAR adds games played.`)
     expect(legend).toContain('2026 WEEKS has one bar per completed week')
-    expect(legend).toContain("are 2026's so far, with 2025 in grey beneath")
-    expect(legend).toContain('in the games he played')
-    expect(legend).toContain('not split for 2026, 2025')
+    expect(legend).toContain('with 2025 in grey beneath')
+    expect(legend).toContain('over the weeks he played, as on This week')
+    expect(legend).not.toContain('not split')
     cleanup()
     render(<Portfolio {...uProps} gameLogsByYear={{ 2025: { complete: true, players: {} }, 2026: { complete: true, players: {} } }} />)
     expect(screen.getByTestId('starting-ten-legend').textContent).not.toContain('not split')
     cleanup()
-    // live logs still pending: the caption follows what the shares were computed with, naming both seasons
+    // live logs still pending: no in-season cell credits a week to the season team, so still no caption
     render(<Portfolio {...uProps} gameLogsByYear={{ 2025: { complete: true, players: {} } }} />)
-    expect(screen.getByTestId('starting-ten-legend').textContent).toContain('not split for 2026, 2025')
+    expect(screen.getByTestId('starting-ten-legend').textContent).not.toContain('not split')
   })
 
   it('T5 the live gamelogs are requested in season, once absent, and never off-season', () => {
@@ -750,23 +764,20 @@ describe('Fixture M', () => {
     expect(screen.queryByTestId('weak-sofar')).not.toBeInTheDocument()
     expect(screen.getByTestId('starting-ten-legend').textContent).toContain(
       `POS RANK is last season's position rank among all players at the position in this league's scoring: by total points, then, dimmer, by points per game (/g, at least ${PPG_RANK_MIN_GAMES} games).` +
-      " SHARE is the player's share of his team's targets (pass-catchers) or carries (backs) in the games he played, as on Market. SNAP is offensive snap share; not tracked for quarterbacks. Dashed week is a bye or a week with no game recorded. Mid-season team changes are not split for 2025."
+      " SHARE is the player's share of his team's targets (pass-catchers) or carries (backs) in the games he played, as on Market. SNAP is offensive snap share; not tracked for quarterbacks. In GAMES, a bar is a week he played, a red × below the baseline a week he did not play, a small hollow circle below it a bye, and a dashed slot a bye or a week with no game recorded. Mid-season team changes are not split for 2025."
     )
     const legend = screen.getByTestId('starting-ten-legend').textContent
     expect(legend).toContain('in the games he played, as on Market')
     expect(legend).not.toContain('8+ games')
   })
 
-  it('F1-T2 out of season SHARE/SNAP equal the grey prior line in season shows for the same season', () => {
+  it('F1-T2 out of season SNAP equals the grey prior line in season shows for the same season', () => {
     const { unmount } = render(<Portfolio {...uProps} />)
-    const inSeasonSub = cell(starterRow(3), 'col-share').textContent // "30%2025 33%"
-    expect(inSeasonSub).toContain('2025 33%')
-    const priorShare = inSeasonSub.slice(inSeasonSub.indexOf('2025 ') + 5)
-    const inSeasonSnap = cell(starterRow(3), 'col-snap').textContent
+    const inSeasonSnap = cell(starterRow(3), 'col-snap').textContent // "—2025 90%" — no weekly load here
+    expect(inSeasonSnap).toContain('2025 90%')
     const priorSnap = inSeasonSnap.slice(inSeasonSnap.indexOf('2025 ') + 5)
     unmount()
     render(<Portfolio {...uProps} liveSeasonTotals={null} nflState={PRE_2026} teamContextByYear={{ 2026: { complete: true, teams: {} } }} gameLogsByYear={{ 2026: { complete: true, players: {} } }} />)
-    expect(cell(starterRow(3), 'col-share').textContent).toBe(priorShare)
     expect(cell(starterRow(3), 'col-snap').textContent).toBe(priorSnap)
   })
 })
@@ -1525,9 +1536,9 @@ describe('2-YR RANK column', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Column views (option 1) and status beside the player (option 3)
+// One table (myteam-single-table.md §1) and status beside the player (option 3)
 // ---------------------------------------------------------------------------
-describe('Starting ten / Bench column views', () => {
+describe('Starting ten / Bench — one table', () => {
   const playerRows = [
     baseRow({ player_id: 's1', full_name: 'Starter One', ownerTeamName: 'My Team', ktcValue: 5000 }),
     baseRow({ player_id: 'b1', full_name: 'Bench One', ownerTeamName: 'My Team', ktcValue: 3000 }),
@@ -1535,33 +1546,34 @@ describe('Starting ten / Bench column views', () => {
   const rosterTeams = [
     { rosterId: 1, teamName: 'My Team', starters: [{ id: 's1', slot: 'WR', full_name: 'Starter One', position: 'WR' }], bench: [{ id: 'b1', slot: 'BN', full_name: 'Bench One', position: 'WR' }], reserve: [] },
   ]
-  const renderIt = () => render(
+  const renderIt = (extra = {}) => render(
     <Portfolio
       playerRows={playerRows} rosterTeams={rosterTeams} myTeamName="My Team"
       rosterPositions={['WR', 'BN']} seasonProjections={{ s1: { projectedPPG: 12 }, b1: { projectedPPG: 8 } }}
+      {...extra}
     />
   )
-  const hidden = el => el.className.split(/\s+/).includes('hidden')
-  const starterCell = id => screen.getByTestId('starting-ten').querySelector(`tbody tr [data-testid="${id}"]`)
-  const benchCell = id => screen.getByTestId('bench').querySelector(`tbody tr [data-testid="${id}"]`)
+  const SHARED = ['col-delta', 'col-games', 'col-share', 'col-snap', 'col-script', 'col-role', 'col-ktc', 'col-2yr']
+  const OUT_OF_SEASON = [...SHARED, 'col-posrank']
+  const IN_SEASON = [...SHARED, 'col-last', 'col-sofar', 'col-ros']
+  const WK5 = { week: 5, season: '2026', season_type: 'regular', season_start_date: '2026-09-09' }
 
-  it('defaults to Scoring: scoring cells shown, usage and market cells hidden; fixed cells never hidden', () => {
-    renderIt()
-    expect(hidden(starterCell('col-delta'))).toBe(false)
-    expect(hidden(starterCell('col-games'))).toBe(true)
-    expect(hidden(starterCell('col-ktc'))).toBe(true)
-    for (const id of ['col-slot', 'col-player', 'col-status', 'col-ppg']) expect(hidden(starterCell(id))).toBe(false)
-  })
-
-  it('one switch drives both tables: picking Market in the Bench header shows KTC in Starting ten too', () => {
-    renderIt()
-    const benchSwitch = screen.getByRole('group', { name: 'Bench columns' })
-    fireEvent.click([...benchSwitch.querySelectorAll('button')].find(b => b.textContent === 'Market'))
-    expect(hidden(starterCell('col-ktc'))).toBe(false)
-    expect(hidden(benchCell('col-ktc'))).toBe(false)
-    expect(hidden(starterCell('col-delta'))).toBe(true)
-    const tenSwitch = screen.getByRole('group', { name: 'Starting ten columns' })
-    expect([...tenSwitch.querySelectorAll('button')].find(b => b.textContent === 'Market').getAttribute('aria-pressed')).toBe('true')
+  it('L1 no column switch, and every column of both tables is visible, in and out of season', () => {
+    for (const [extra, keys] of [[{}, OUT_OF_SEASON], [{ nflState: WK5 }, IN_SEASON]]) {
+      renderIt(extra)
+      expect(screen.queryByRole('group', { name: 'Starting ten columns' })).toBeNull()
+      expect(screen.queryByRole('group', { name: 'Bench columns' })).toBeNull()
+      for (const [table, own] of [['starting-ten', 'col-slot'], ['bench', 'col-vsmedian']]) {
+        const tr = screen.getByTestId(table).querySelector('tbody tr')
+        for (const td of tr.querySelectorAll('td')) {
+          expect(td.className.split(/\s+/), `${table} ${td.dataset.testid}`).not.toContain('hidden')
+        }
+        for (const key of [...keys, own]) {
+          expect(tr.querySelector(`[data-testid="${key}"]`), `${table} ${key}`).not.toBeNull()
+        }
+      }
+      cleanup()
+    }
   })
 
   it('T16 Starting ten and Bench player cells use the shared cell and carry the popover lift (T14b)', () => {

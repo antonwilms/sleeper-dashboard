@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildTeamAggregates, accumulateUsage, computeUsageShares, priorSeasonSnapShare,
   accumulateRedZone, computeRedZoneShares, computeUsageCounts, buildWeeklyUsageTrend,
-  buildSeasonUsage,
+  buildSeasonUsage, playedWeeklyMapsFromResult,
 } from './weeklyUsage'
 
 function statRow({ team, opponent = 'DEN', gp = 1, rush_att, rec, rec_tgt, off_snp, tm_off_snp }) {
@@ -396,5 +396,27 @@ describe('TD share, played weeks and buildSeasonUsage', () => {
       counts: computeUsageCounts(totals, rz, 'RB'),
       playedWeeks: totals.playedWeeks,
     })
+  })
+})
+
+// myteam-single-table.md §5.1 U1 — App's loader result -> the played-weeks maps buildSeasonUsage reads.
+describe('playedWeeklyMapsFromResult', () => {
+  const rows = n => ({ TEAM_KC: teamRow(30 + n, 20 + n), p1: statRow({ team: 'KC', rush_att: n }) })
+  const result = { year: 2026, complete: true, weeks: [3, 1, 2].map(week => ({ week, rows: rows(week) })) }
+
+  it('U1 keeps only weeks before the current one, in order, with each week\'s team aggregates', () => {
+    const maps = playedWeeklyMapsFromResult(result, 2026, 3)
+    expect(maps.map(m => m.week)).toEqual([1, 2])
+    for (const m of maps) {
+      expect(m.rows).toEqual(rows(m.week))
+      expect(m.teamAggregates).toEqual(buildTeamAggregates(m.rows))
+    }
+  })
+
+  it('U1 is null for an incomplete load, another season, no result or no current week', () => {
+    expect(playedWeeklyMapsFromResult({ ...result, complete: false }, 2026, 3)).toBeNull()
+    expect(playedWeeklyMapsFromResult({ ...result, year: 2025 }, 2026, 3)).toBeNull()
+    expect(playedWeeklyMapsFromResult(null, 2026, 3)).toBeNull()
+    expect(playedWeeklyMapsFromResult(result, 2026, undefined)).toBeNull()
   })
 })

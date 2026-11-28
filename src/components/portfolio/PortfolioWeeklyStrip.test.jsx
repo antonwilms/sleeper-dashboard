@@ -184,6 +184,36 @@ describe('Portfolio — weekly strip (M3)', () => {
     }
   })
 
+  it('G1 out of season GAMES draws the shared week marks, an X week as a dashed slot', () => {
+    const cs = { 2025: { ...careerStats[2025], r1: { ...prior, weeklyStatus: [...status(16, 0, 0), 'B', 'X'] } } }
+    render(<Portfolio {...base} nflState={NFL_PRE} careerStats={cs} />)
+    const w1 = gamesCell('starting-ten', 'Wes Wideout')
+    const slots = [...w1.querySelectorAll('[data-testid="games-slot"]')]
+    expect(slots).toHaveLength(18)
+    const byCode = code => slots.filter(s => s.dataset.code === code)
+    expect(byCode('P')).toHaveLength(15)
+    for (const s of byCode('P')) expect(s.querySelector('[data-slot-mark="bar"]')).not.toBeNull()
+    expect(byCode('D')).toHaveLength(2)
+    for (const s of byCode('D')) expect(s.querySelector('[data-slot-mark="dnp"]')).not.toBeNull()
+    expect(byCode('X')).toHaveLength(1)
+    expect(byCode('X')[0].querySelector('[data-slot-base="void"]')).not.toBeNull()
+    expect(byCode('X')[0].querySelector('[data-slot-mark]')).toBeNull()
+    expect(w1.textContent).toContain('15/17')
+    expect(document.querySelector('.bg-dp-down-bg-strong')).toBeNull()
+    const bye = [...gamesCell('starting-ten', 'Rex Runner').querySelectorAll('[data-testid="games-slot"]')].find(s => s.dataset.code === 'B')
+    expect(bye.querySelector('[data-slot-mark="bye"]')).not.toBeNull()
+  })
+
+  it('G2 the out-of-season key names the shared marks', () => {
+    render(<Portfolio {...base} nflState={NFL_PRE} />)
+    const head = screen.getByTestId('starting-ten').firstElementChild
+    expect(head.textContent).toContain('did not play')
+    expect(head.textContent).toContain('bye')
+    expect(head.textContent).toContain('bye or no game recorded')
+    expect(head.textContent).not.toContain('missed')
+    expect(head.querySelector('svg circle')).not.toBeNull()
+  })
+
   it('M3 D3 every My Team player row carries the shared PlayerCell and the phone cap', () => {
     render(<Portfolio {...base} />)
     for (const t of ['starting-ten', 'bench']) {

@@ -1,9 +1,13 @@
 // My Team's in-season usage lines (myteam-m1-live-season.md §3.1). View-only, pure: never feeds
-// projection, scoring, snapshots or `factors`. Imports `buildWindowStats` (./marketWindowStats) and
-// `buildAvailabilityGrid` (./availabilityGrid) only — SHARE is Market's games-played share (CR-34 keys),
-// used in both phases: in season live + prior; out of season the prior line only.
+// projection, scoring, snapshots or `factors`. Imports `buildWindowStats` (./marketWindowStats),
+// `buildAvailabilityGrid` (./availabilityGrid), `buildSeasonUsage` (./weeklyUsage) and `buildUsagePool` /
+// `usagePercentiles` (./usagePercentiles) only — buildInSeasonUsage's SHARE is Market's games-played share
+// (CR-34 keys), used in both phases: in season live + prior; out of season the prior line only.
+// In season the SHARE/SNAP main value is This Week's (buildLiveWeeklyUsage), not Market's.
 import { buildWindowStats } from './marketWindowStats'
 import { buildAvailabilityGrid } from './availabilityGrid'
+import { buildSeasonUsage } from './weeklyUsage'
+import { buildUsagePool, usagePercentiles } from './usagePercentiles'
 
 /**
  * @param {{ ids: Iterable<string>, liveRows: object|null, liveSeason: number|null, careerStats: object|null,
@@ -52,6 +56,38 @@ export function buildInSeasonUsage({ ids, liveRows, liveSeason, careerStats, dat
     out.set(id, {
       live: hasLive ? line(liveRows, liveStats, liveSeason, id, position) : null,
       prior: priorRows != null ? line(priorRows, priorStats, dataSeason, id, position) : null,
+    })
+  }
+  return out
+}
+
+// My Team's SHARE kind: WR/TE target share, RB carry ('rush') share, else none. Restates
+// weeklyUsage.js buildWeeklyUsageTrend's shareKind rule — equality test U3.
+export function usageShareKind(position) {
+  return position === 'WR' || position === 'TE' ? 'target' : position === 'RB' ? 'rush' : null
+}
+
+/**
+ * In-season SHARE/SNAP main values — /week's own per-player usage and league-starter percentiles.
+ * @param {{ ids: Iterable<string>, playedWeeklyMaps: Array|null, starterWeeks: Array, playerMap: object|null }} args
+ * @returns {Map<string, { share: number|null, snap: number|null, sharePct: number|null, snapPct: number|null, playedWeeks: number }>}
+ *   empty Map when playedWeeklyMaps is null.
+ */
+export function buildLiveWeeklyUsage({ ids, playedWeeklyMaps, starterWeeks, playerMap }) {
+  const out = new Map()
+  if (playedWeeklyMaps == null) return out
+  const pool = buildUsagePool({ starterWeeks, playedWeeklyMaps, playerMap })
+  for (const id of ids) {
+    const position = playerMap?.[id]?.position ?? null
+    const { usage, playedWeeks } = buildSeasonUsage(playedWeeklyMaps, id, position)
+    const pct = usagePercentiles(pool, position, usage, playedWeeks)
+    const kind = usageShareKind(position)
+    out.set(id, {
+      share: kind ? (usage[kind] ?? null) : null,
+      snap: ['QB', 'RB', 'WR', 'TE'].includes(position) ? (usage.snap ?? null) : null,
+      sharePct: kind ? (pct[kind] ?? null) : null,
+      snapPct: ['QB', 'RB', 'WR', 'TE'].includes(position) ? (pct.snap ?? null) : null,
+      playedWeeks,
     })
   }
   return out

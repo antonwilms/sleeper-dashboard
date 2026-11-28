@@ -260,3 +260,15 @@ export function buildWeeklyUsageTrend(playedWeeklyMaps, playerId, position, thro
   }
   return { snap, share: shareKind ? share : null, shareKind }
 }
+
+// myteam-single-table.md §2.1 — a weekly-rows loader result (`loadDefenceWeeklyRows`: { year, weeks:
+// [{ week, rows }], complete }) → the played-weeks maps buildSeasonUsage reads: [{ week, rows,
+// teamAggregates }] for weeks < currentWeek, by week. null unless `complete` and `year === season`.
+// Restates useWeeklyDecision.js's map shape (:169) and played-week cut (:215–218) — equality test U4.
+export function playedWeeklyMapsFromResult(weeklyResult, season, currentWeek) {
+  if (weeklyResult?.complete !== true || weeklyResult.year !== season || !Number.isFinite(currentWeek)) return null
+  return (weeklyResult.weeks ?? [])
+    .filter(wk => wk.week < currentWeek)
+    .map(wk => ({ week: wk.week, rows: wk.rows, teamAggregates: buildTeamAggregates(wk.rows) }))
+    .sort((a, b) => a.week - b.week)
+}
