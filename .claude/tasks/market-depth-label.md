@@ -196,3 +196,23 @@ view's existing marker is unchanged.
 - The Teams depth chart's slot codes — unchanged.
 - Any filter or sort on the depth label (`startersOnly` already exists).
 - Adding depth fields to `playerRows`.
+
+## Verification
+
+Session 1, 2026-11-29. Diff `7fa7a9d..4079edc` (one commit, `4079edc` "Market: depth label (WR2) under the player
+name in every view").
+
+- **implementation-reviewer** (light, sonnet; log `.claude/reviews/market-depth-label.implementation-reviewer.md`):
+  no blocking issues, no flags. Diff touches exactly the §4 touch list; no `full` trigger; code matches §1a–§1e;
+  `DEPTH_LABEL_TITLE` moved byte for byte and every docs/src hit points at `utils/depthLabel.js`; T5a assertions
+  untouched (import line only); DL1–DL4 make every named assertion.
+- **Fix pass:** none needed. **Fix-pass re-review:** none needed.
+- **Checks re-run by Session 1 at `4079edc`:** `npm test` 203 files / 3841 tests passed; `npm run lint` 0 problems;
+  `npm run build` succeeds with one Vite chunk-size warning (`Some chunks are larger than 500 kB`).
+- **Build warning — accepted, pre-existing:** a clean `vite build` of `7fa7a9d` (before this slice, scratch
+  worktree) emits the same warning; the diff adds no dependency, config or import boundary.
+- **Red step spot-check (Session 1):** at `4079edc` in a scratch worktree, the DL2 mutation
+  (`playerDepth={isModel ? undefined : playerDepth}`) turned DL2 and DL4 red; worktree discarded. Session 2 reports
+  DL1–DL4 each red on its named mutation, then reverted.
+- **Deviations from the task file:** none.
+- **Final re-review outcome:** clean — no flags surviving.
