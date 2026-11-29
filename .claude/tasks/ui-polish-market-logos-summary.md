@@ -326,3 +326,22 @@ max-content width, so `flex-wrap` never triggers. Amendment: change 3 also adds 
 selector caps at the row width and its groups wrap (measured live: 328px wide, `scrollWidth` = `clientWidth`).
 VS2 also asserts `max-w-full`; red step: remove `max-w-full` → red, revert. Re-run only the 375px smoke row
 (selector stable across five views, `scrollWidth` ≤ viewport `clientWidth`), then commit as specified.
+
+## Verification
+
+- Session 2 (sonnet) implemented at `18eb5d1`; implementation-reviewer (light) on `7ebdf15..18eb5d1`: no flags.
+  Session 2's smoke found §1 unmet (header wrap on Model; Usage at 1280px) — a plan gap.
+- Fix pass 1 + amendment A applied by fix-applier at `8d45ef0`; fix-pass re-review (light) on `18eb5d1..8d45ef0`:
+  no flags.
+- Red steps seen failing and reverted: VS1, VS2 (×3), T4, T4b, T4c, WG1 (×2), WG2, SS1. Tests 11., 13., F2-T3,
+  T8, T9 and F2-2's sentence line deleted per §3.2.
+- Session 1 re-ran at `8d45ef0`: `npm test` 203 files / 3841 tests green; `npm run lint` 0 problems;
+  `npm run build` succeeds with the pre-existing >500 kB chunk warning.
+- Smoke: `market-view-selector` y and right edge identical across all five views at 900–1920px (x drift ≤1.4px,
+  bold active label); 375px selector identical across views, `scrollWidth` = `clientWidth` (360). Watermark 0.3,
+  0 text overlaps on Market / This Week / My Team at 1024px; hidden at 375px; Starting ten scroll window 105.6px.
+  No summary sentence on My Team. Team detail and the pop-up compare not looked at.
+- Smoke deviation: fix-applier drove headless Chrome against an already-running dev server (no preview tool).
+- `PROVISIONAL(` inventory 53 → 53. Cross-repo index untouched; data-repo backlog: nothing added.
+
+Final outcome: clean.
