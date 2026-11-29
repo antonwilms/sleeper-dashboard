@@ -13,6 +13,7 @@ import { FilterBar } from './FilterBar'
 import { buildInSeasonPosteriors, oppBeforeAfter, NEW_ROLE_TITLE } from '../../utils/inSeasonEvidence'
 import { availableWindows, defaultWindow, buildWindowStats } from '../../utils/marketWindowStats'
 import { buildAdvanced } from '../../utils/marketAdvanced'
+import { depthLabel } from '../../utils/depthLabel'
 import { buildWindowWeeks, weeklyMedians, seasonsWithoutWeekTeams } from '../../utils/marketWeekly'
 import { MARKET_METRICS, rankWindow } from '../../utils/marketMetrics'
 import { rankDual, linesFromWindowStats } from '../../utils/weeklyRanks'
@@ -482,6 +483,12 @@ export function Market({
     })
   }, [isModel, modelRows, factRows, posFilter, filters, playerMap, myTeamName, seasonProjections, rankTable, careerStats, dataSeason, isFactView, factStats])
 
+  // The This Week depth label (utils/depthLabel.js) from playerMap — rows carry no depth fields. Every view.
+  const playerDepth = useCallback(row => {
+    const p = playerMap?.[row.player_id]
+    return depthLabel(p?.position, p?.depth_chart_position, p?.depth_chart_order)
+  }, [playerMap])
+
   const totalCount = playerRows?.length ?? 0
   const filteredCount = displayRows.length
   const activeCount = activeFilterCount(filters, { performanceApplies: isFactView })
@@ -644,6 +651,7 @@ export function Market({
         ros={isModel && scoringPosteriors != null}
         cells={isModel ? MODEL_CELLS : undefined}
         playerMarker={isModel ? modelPlayerMarker : undefined}
+        playerDepth={playerDepth}
       />
     </div>
   )

@@ -120,9 +120,6 @@ function rankLineText(r, lastSeason, thisSeason) {
     : r.position
 }
 
-// Tooltip for the depth label (utils/depthLabel.js): fantasy position + Sleeper depth order (e.g. WR2),
-// never the slot code (LWR/SWR/RWR), which would read as a formation role.
-export const DEPTH_LABEL_TITLE = "Sleeper's current depth chart — can change week to week; up to a day old."
 export const LINEUP_WATERMARK_SIZE = 64
 
 function RankLines({ r, lastSeason, thisSeason }) {
@@ -353,7 +350,8 @@ function LineupRow({ r, i, flag = null, priorSnapByPlayer, ownByPlayer, matchupC
                 )}
               </span>
             }
-            sub={depth != null ? <span data-testid="depth-label" title={DEPTH_LABEL_TITLE}>{depth}</span> : null}
+            depth={depth}
+            sub={null}
             watermarkSize={LINEUP_WATERMARK_SIZE}
             footer={(
               <>

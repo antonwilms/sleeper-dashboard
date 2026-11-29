@@ -6,6 +6,7 @@ import { render, cleanup, fireEvent, within } from '@testing-library/react'
 import { CareerBars, PlayerCell, ClickableRow, StatusChip, SortTh, WATERMARK_OPACITY, WATERMARK_OPACITY_CLASS } from './cells'
 import { SLEEPER_LOGO_TEAMS } from '../../utils/sleeperImages'
 import { minWatermarkContrast } from '../../__tests__/watermarkContrast'
+import { DEPTH_LABEL_TITLE } from '../../utils/depthLabel'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
@@ -84,6 +85,19 @@ describe('CareerBars', () => {
 
 describe('PlayerCell (W2b-2)', () => {
   const row = (over = {}) => ({ player_id: '4046', position: 'WR', full_name: 'Test Player', nfl_team: 'KC', age: 25, years_exp: 3, ...over })
+
+  it('DL1 the depth label sits on the sub-line between the abbr and age · years, with its tooltip', () => {
+    const r = { player_id: 'x', full_name: 'A B', position: 'WR', nfl_team: 'DAL', age: 26, years_exp: 4 }
+    const { getByTestId, queryByTestId, rerender } = render(<PlayerCell row={r} depth="WR2" />)
+    const label = getByTestId('depth-label')
+    expect(label.textContent).toBe('WR2')
+    expect(label.getAttribute('title')).toBe(DEPTH_LABEL_TITLE)
+    expect(getByTestId('player-cell-sub')).toContainElement(label)
+    expect(getByTestId('player-cell-sub').textContent).toBe('DAL · WR2 · 26 · 4yr')
+    rerender(<PlayerCell row={r} />)
+    expect(queryByTestId('depth-label')).toBeNull()
+    expect(getByTestId('player-cell-sub').textContent).toBe('DAL · 26 · 4yr')
+  })
 
   it('T9 the truncating name carries the full name as its title', () => {
     const { getByTestId, rerender } = render(<PlayerCell row={row({ full_name: 'Christian McCaffrey' })} />)

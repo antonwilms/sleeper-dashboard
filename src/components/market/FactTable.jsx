@@ -1,7 +1,8 @@
 // View-only. The descriptor-driven table for Market's fact views (Overview / Stats / Usage / Efficiency) and
 // Model view. No per-view branches — every column, label, value and sort key comes from factViews.js; a Model
 // column's custom cell arrives as the `cells` prop, keyed by the descriptor's `cell`.
-// Window stats, ranks and cell renderers arrive as props; this file builds no data.
+// Window stats, ranks and cell renderers arrive as props, and the player cell's depth label arrives as
+// `playerDepth`; this file builds no data.
 import { useCallback, useMemo } from 'react'
 import { MarketTable } from '../dp/MarketTable'
 import { SortTh, PlayerCell, ClickableRow } from '../dp/cells'
@@ -16,7 +17,7 @@ const MUTED_TOOLTIP = 'Market and model reference — not a window stat'
 export function FactTable({
   view, posFilter, onPosFilter, loaded, rows, page, onPageChange, sortState, onSortChange, windowKind,
   statsMode, windowStats, ranks, prevRanks, prevSeason, myTeamName, onOpenPlayerDetail, filterBar,
-  ros, cells, playerMarker, medians,
+  ros, cells, playerMarker, playerDepth, medians,
 }) {
   const columns = useMemo(
     () => factColumns(view, posFilter, { windowKind, statsMode, ros }),
@@ -72,7 +73,7 @@ export function FactTable({
     const { ws, ext, med } = ctx(row)
     return (
       <ClickableRow key={row.player_id} row={row} onOpen={onOpenPlayerDetail}>
-        <td className={`px-[18px] py-3 ${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-card-quiet ${FROZEN_ROW_HOVER} ${FROZEN_POPOVER_LIFT}`}><PlayerCell row={row} marker={playerMarker?.(row)} /></td>
+        <td className={`px-[18px] py-3 ${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-card-quiet ${FROZEN_ROW_HOVER} ${FROZEN_POPOVER_LIFT}`}><PlayerCell row={row} marker={playerMarker?.(row)} depth={playerDepth?.(row) ?? null} /></td>
         {columns.map(c => {
           if (c.cell === 'owner') {
             return (

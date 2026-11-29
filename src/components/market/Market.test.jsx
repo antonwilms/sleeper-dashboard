@@ -5,6 +5,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { Market } from './Market'
 import * as environmentModule from '../../utils/environment'
 import { glossaryTooltip } from '../../utils/metricGlossary'
+import { DEPTH_LABEL_TITLE } from '../../utils/depthLabel'
 
 expect.extend(jestDomMatchers)
 // The shared cases run on Model, the view-level successor of Value.
@@ -985,5 +986,49 @@ describe('Market', () => {
       fireEvent.click(th())
       expect(order()).toEqual(['Minus Ten', 'Plus Twenty', 'Plus Fifty', 'New Role'])
     })
+  })
+})
+
+describe('Market — depth label', () => {
+  const rowOf = name => screen.getByText(name).closest('tr')
+  const withDepth = { ...playerMap, p1: { ...playerMap.p1, depth_chart_position: 'LWR', depth_chart_order: 1 } }
+
+  it('DL2 an order-1 WR reads WR1 (never the slot code) in every view and on the WR pill', () => {
+    for (const view of ['overview', 'stats', 'usage', 'efficiency', 'model']) {
+      localStorage.setItem('market-column-set', view)
+      renderMarket({ playerMap: withDepth })
+      const label = within(rowOf('Wide Receiver One')).getByTestId('depth-label')
+      expect(label.textContent, view).toBe('WR1')
+      expect(label.getAttribute('title'), view).toBe(DEPTH_LABEL_TITLE)
+      cleanup()
+    }
+    localStorage.setItem('market-column-set', 'overview')
+    renderMarket({ playerMap: withDepth })
+    fireEvent.click(screen.getByRole('button', { name: 'WR' }))
+    expect(within(rowOf('Wide Receiver One')).getByTestId('depth-label').textContent).toBe('WR1')
+  })
+
+  it('DL3 null or absent depth fields render no label and no dangling separator', () => {
+    localStorage.setItem('market-column-set', 'overview')
+    const pm = { ...playerMap, p2: { ...playerMap.p2, depth_chart_position: null, depth_chart_order: null } }
+    renderMarket({ playerMap: pm })
+    expect(within(rowOf('Running Back Two')).queryByTestId('depth-label')).toBeNull()
+    expect(within(rowOf('Quarterback Three')).queryByTestId('depth-label')).toBeNull()
+    expect(within(rowOf('Running Back Two')).getByTestId('player-cell-sub').textContent).toBe('SF · 25 · 3yr')
+  })
+
+  it('DL4 the Model age marker stays on the name line beside the depth label on the sub-line', () => {
+    localStorage.setItem('market-column-set', 'model')
+    const comps = { ageAdjusted: { value: 1 } }
+    const rows = playerRows.map(r => r.player_id === 'p1'
+      ? { ...r, dynastyScore: { ...r.dynastyScore, components: comps } } : r)
+    const pm = { ...withDepth, p1: { ...withDepth.p1, birth_date: '1993-03-01' } }
+    renderMarket({ playerRows: rows, playerMap: pm })
+    const row = within(rowOf('Wide Receiver One'))
+    expect(row.getByTestId('player-cell-name'))
+      .toContainElement(row.getByLabelText('The score has historically rated this age group too high.'))
+    const label = row.getByTestId('depth-label')
+    expect(label.textContent).toBe('WR1')
+    expect(row.getByTestId('player-cell-sub')).toContainElement(label)
   })
 })

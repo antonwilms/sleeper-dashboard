@@ -5,12 +5,13 @@
 // markup, now a named component instead of inline JSX; the rendered output is unchanged).
 // PlayerCell is the one shared player cell (W2b-2, .claude/tasks/week-w2b-2-shared-player-cell.md):
 // 28/40px photo, abbr-first sub-line, a team-logo watermark behind the cell, and the content slots
-// `marker` (after the name), `sub` (sub-line content) and `footer` (lines under the sub-line); the name
-// truncates with the full name as its title (My Team M3).
+// `marker` (after the name), `depth` (the depth label, after the abbr), `sub` (sub-line content) and
+// `footer` (lines under the sub-line); the name truncates with the full name as its title (My Team M3).
 
 import { PlayerHeadshot, TeamLogo } from './SleeperImages'
 import { teamLogoUrl } from '../../utils/sleeperImages'
 import { injuryShort } from '../../utils/injuryStatus'
+import { DEPTH_LABEL_TITLE } from '../../utils/depthLabel'
 
 // Sleeper injury designation chip (live display only, never captured). Questionable is outlined
 // amber; everything else filled red — severity readable from the label and the fill, not hue alone (W1 D3).
@@ -67,7 +68,7 @@ function defaultSub(row) {
 }
 
 export function PlayerCell({
-  row, marker, sub, footer, showPosition = true, photoFromMd = false, className = '', subTruncate = false, subTitle = undefined, watermarkSize = 44,
+  row, marker, sub, footer, showPosition = true, photoFromMd = false, className = '', subTruncate = false, subTitle = undefined, watermarkSize = 44, depth = null,
 }) {
   const abbr = row.nfl_team && row.nfl_team !== 'FA' ? row.nfl_team : 'FA'
   const subContent = sub !== undefined ? sub : defaultSub(row)
@@ -98,6 +99,7 @@ export function PlayerCell({
         </div>
         <div data-testid="player-cell-sub" className={`text-[11px] leading-snug text-dp-text-4${subTruncate ? ' truncate' : ''}`} title={subTitle}>
           <span data-testid="player-cell-team">{abbr}</span>
+          {depth != null && <> · <span data-testid="depth-label" title={DEPTH_LABEL_TITLE}>{depth}</span></>}
           {subContent != null && <> · {subContent}</>}
         </div>
         {footer}
