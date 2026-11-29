@@ -646,3 +646,5 @@ sonnet), both on `main`, unpushed.
 - Task file exceeds 40,000 bytes only through the fix pass and this record (the plan was 39,747 at approval).
 
 Final outcome: clean.
+
+Signed off by Anton 2026-11-29
