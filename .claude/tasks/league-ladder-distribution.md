@@ -318,3 +318,80 @@ real data). Data-repo backlog: none expected.
 - The QB row shows how close the top teams are.
 - Hovering a dot names the team and its PPG.
 - Only a one-line key under the block.
+
+## Verification notes (Session 1, before Fix pass 1)
+
+- Session 2 commit `1a373ad` (range `f357662..1a373ad`). implementation-reviewer (light): "No blocking issues found."
+- Session 2's smoke measured the `ladder-strip` width in the running app: 1920px → 349px, 1440px → 146px,
+  1280px → 66px, 1024px → 0px, 375px → 25px (axis labels run together). Cause: two strips side by side in a
+  4-column grid, inside a card that shares its row with `WeakestSlots` (420px) from `lg` up. The plan's ~150px
+  assumption held only at ≥1440px. Anton chose (2026-11-29): **full width + stacked strips**.
+
+## Fix pass 1 — stacked strips, full-width block below 2xl
+
+Goal: every `ladder-strip` is ≥ 150px wide at 375, 1024, 1280, 1440, 1536 and 1920px window widths. Change only
+what is named here; `ladderDistribution.js`, `DistStrip`'s strip/dot/tooltip/axis internals, the key, MOVE logic
+and every data choice (`col1`/`col2`/`domain`/ranks) stay as committed in `1a373ad`.
+
+### FP1.1 `src/components/portfolio/Portfolio.jsx:1262`
+
+`lg:grid-cols-[minmax(0,1fr)_420px]` → `2xl:grid-cols-[minmax(0,1fr)_420px]`. Nothing else on the line. Below
+1536px the ladders card is full width and `WeakestSlots` sits under it (the existing `grid-cols-1` order).
+
+### FP1.2 `src/components/portfolio/LeagueLadders.jsx` — row layout
+
+- Replace `GRID` (`:47–48`) with
+  `const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 sm:grid-cols-[96px_minmax(0,1fr)_96px] sm:gap-x-[22px]'`.
+- **Column-header row** (`:146–151`): `className={`${ROW_GRID} font-dp-mono text-[9.5px] tracking-[0.08em]
+  text-dp-muted-2 mt-3`}` with three children: `<span className="hidden sm:block"></span>`; a
+  `<span className="col-span-2 sm:col-span-1">` holding the two existing season strings as two child spans,
+  byte-identical text (`{inSeason ? … SO FAR : … SCORED}` then `{inSeason && rosReady ? 'ROS' : … PROJECTED}`),
+  separated by `<span aria-hidden="true"> / </span>`; `<span className="hidden sm:block">MOVE</span>`.
+- **Position row** (`:159–171`): `className={`${ROW_GRID} items-center py-3 border-t border-dp-border-row`}`;
+  children in this DOM order:
+  1. the existing label `<div>` (pos + `slotsLabel`), unchanged;
+  2. `<div data-testid="ladder-stack" className="flex flex-col gap-1.5 col-span-2 order-last sm:col-span-1
+     sm:order-none">` containing the two `DistStrip`s (`ladder-last` first, then `ladder-proj`), with new props
+     `tag` (below);
+  3. the existing `MoveCell`, wrapped in `<div className="justify-self-end sm:justify-self-start">`.
+  On phones this puts label and MOVE on the first line and the two strips full width beneath; from `sm` up it is
+  label | stacked strips | MOVE.
+- **Line tags**: `DistStrip` takes a `tag` prop and renders, as its first child (before `ladder-rank`),
+  `<span data-testid="ladder-tag" className="font-dp-mono text-[9.5px] tracking-[0.08em] text-dp-muted-2
+  w-[44px] sm:w-[52px] shrink-0">{tag}</span>`. Values: `ladder-last` → `inSeason ? 'SO FAR' : 'SCORED'`;
+  `ladder-proj` → `inSeason && rosReady ? 'ROS' : 'PROJ'`. (The header row keeps the years; the tags say which
+  line is which.)
+- Header comment: add one sentence — each row stacks its two strips on the shared axis (so the same team's two
+  dots line up vertically), label and MOVE beside them from `sm` up, above them on phones.
+
+### FP1.3 Tests
+
+- `LeagueLadders.test.jsx`, new `FP1a stacks the two lines in one container, tagged`: render `row('QB', 3, 2)`
+  (out of season) → `ladder-row-QB` has exactly one `ladder-stack`; its children are `[ladder-last, ladder-proj]`
+  in that order; its className contains `flex-col`; the tags read `SCORED` / `PROJ`. In season with `rosReady`
+  (reuse the `:206` render) the tags read `SO FAR` / `ROS`; with `rosReady={false}`, `SO FAR` / `PROJ`.
+  Fails if the strips go back side by side as separate grid cells, or a line carries the wrong tag.
+  **Red step:** swap the two tag expressions.
+- Existing tests that read the column headers (`:172–179`, `:206–221`) must still pass unchanged; if a
+  `getByText`/`queryByText('ROS')` assertion now matches a tag, scope it to the header row (first child of
+  `league-ladders` after the title line) rather than weakening it — report any such edit.
+- `Portfolio.test.jsx`, in `11.` add: `screen.getByTestId('league-ladders').parentElement.className` contains
+  `2xl:grid-cols-[minmax(0,1fr)_420px]` and does not contain `lg:grid-cols-`. Fails if the side-by-side breakpoint
+  reverts to `lg`. **Red step:** restore `lg:`.
+
+### FP1.4 Docs
+
+- `docs/nav/components.md:20` (`LeagueLadders.jsx` row): each row stacks its two strips (tags `SCORED`/`SO FAR`
+  over `PROJ`/`ROS`) on the shared axis; label and MOVE beside from `sm`, above on phones.
+- `docs/nav/components.md:14` (`Portfolio.jsx` row): after "the League ladders + Weakest slots row", add
+  "(side by side from `2xl`, stacked full width below)".
+- `docs/ui.md:119` paragraph: amend the ladder sentence to say the two strips are stacked.
+
+### FP1.5 Done-definition
+
+Full done-definition (`npm test`, lint 0, build — the pre-existing chunk-size warning is accepted only if it also
+appears on `f357662`). Visual: run from `.claude/launch.json`, open My Team, and report `ladder-strip` widths
+(`getBoundingClientRect().width`) at 375, 1024, 1280, 1440, 1536 and 1920px — each must be ≥ 150px; report
+whether `WeakestSlots` renders correctly at full width (1024–1440) and whether the axis labels stay legible at
+375px. If any width is < 150px, stop and report — do not change other dimensions. Commit (don't push), then hand
+back the SHA, files touched, deviations, and the red step seen for each new/changed test.
