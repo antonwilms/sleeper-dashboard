@@ -395,3 +395,21 @@ appears on `f357662`). Visual: run from `.claude/launch.json`, open My Team, and
 whether `WeakestSlots` renders correctly at full width (1024–1440) and whether the axis labels stay legible at
 375px. If any width is < 150px, stop and report — do not change other dimensions. Commit (don't push), then hand
 back the SHA, files touched, deviations, and the red step seen for each new/changed test.
+
+## Verification
+
+Session 1, 2026-11-29.
+
+- Commits: `1a373ad` (Session 2, the slice), `40baa74` (fix-applier, Fix pass 1). `dfc3c8c` between them is another
+  session's unrelated task file.
+- implementation-reviewer (light) on `f357662..1a373ad`: "No blocking issues found." Session 2's smoke then
+  found the strips collapsing below 1440px (0px at 1024, 25px at 375); Anton chose full width + stacked strips →
+  Fix pass 1.
+- Fix-pass re-review (implementation-reviewer, light, once) on `dfc3c8c..40baa74`: "No blocking issues found."
+- Strip widths after Fix pass 1 (fix-applier, running app): 375→211px, 1024→342, 1280→598, 1440→758,
+  1536→416 (side by side with WeakestSlots), 1920→712; no horizontal scroll; WeakestSlots renders at full width.
+- Checks re-run by Session 1 at `40baa74`: `npm test` 3851 passed · `npm run lint` 0 problems · `npm run build`
+  succeeds with only Vite's chunk-size warning, which Session 2 saw on `f357662` too (pre-existing, accepted).
+- Deviations: DL3 builds its expected `3rd` from `lastRank` (`ordinal` is not exported); null-rank coverage for
+  the second column went with the deleted rung-count block (first column covered in season). Accepted.
+- No `PROVISIONAL(` tags added; no cross-repo index entry touched; no data-repo backlog lines.
