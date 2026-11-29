@@ -2,6 +2,9 @@
 // offences table. One row per filled Starting-ten slot (D-a: the starting ten, not Sleeper's set
 // lineup). Presentational — Portfolio.jsx builds `rows`/`weeks` with utils/defencesAhead.js.
 //
+// Both tables share one header sort (click This week's headers; third click restores the given order),
+// so a player's two rows stay aligned.
+//
 // Part (a) "This week" is the old This-week "Defences you face" panel moved here (lineage:
 // weekly-decision-2-panels.md §2, defence-numbers-rebuild.md §6.3): the two unmixed halves of the
 // ALLOWS blend, the blend with its per-row weight and rank, pass/rush yards allowed per game and W-L-T
@@ -20,10 +23,11 @@
 
 import { FrozenScroll } from '../dp/FrozenScroll'
 import { FROZEN_FIRST, FROZEN_EDGE, PLAYER_CELL_PHONE_CAP } from '../dp/frozen'
-import { PlayerCell } from '../dp/cells'
+import { PlayerCell, SortTh } from '../dp/cells'
 import { TeamLogo } from '../dp/SleeperImages'
 import { allowsToneClass } from '../dp/allowsTone'
 import { PRIOR_WEIGHT_GAMES } from '../../utils/opponentStrength'
+import { useTableSort } from '../../hooks/useTableSort'
 
 // PlayerCell's row shape from a Defences-ahead row (the shared player cell, M3 D8).
 const cellRow = r => ({ player_id: r.player_id, full_name: r.name, position: r.position, nfl_team: r.team })
@@ -43,6 +47,27 @@ function recordText(rec) {
   return rec.t === 0 ? `${rec.w}-${rec.l}` : `${rec.w}-${rec.l}-${rec.t}`
 }
 
+// Share of games won (ties count half); null where recordText renders —.
+function winShare(rec) {
+  return recordText(rec) == null ? null : (rec.w + rec.t / 2) / (rec.w + rec.l + rec.t)
+}
+
+// Header-sort columns (dir = first-click direction): each getter returns the cell's main-line value,
+// null where it renders —. `empty` rows (bye / no opponent) hide the points columns.
+const isEmpty = r => r.bye || r.opponent == null
+const SORT_COLUMNS = {
+  name: { dir: 'asc', value: r => r.name || null },
+  prior: { dir: 'desc', value: r => (isEmpty(r) ? null : r.prior) },
+  current: { dir: 'desc', value: r => (isEmpty(r) ? null : r.current) },
+  blended: { dir: 'desc', value: r => (isEmpty(r) ? null : r.allows) },
+  rank: { dir: 'asc', value: r => (isEmpty(r) ? null : r.allowsRank) },
+  pass: { dir: 'desc', value: r => r.yardsCurrent?.pass ?? null },
+  rush: { dir: 'desc', value: r => r.yardsCurrent?.rush ?? null },
+  record: { dir: 'desc', value: r => winShare(r.recCurrent) },
+}
+
+const HEAD_TYPE = 'py-2 font-dp-mono text-[10px]'
+
 function failedWeeksLine({ season, weeks }) {
   const many = weeks.length > 1
   return `Week${many ? 's' : ''} ${weeks.join(', ')} of ${season} failed to load from Sleeper and ${many ? 'are' : 'is'} left out of these figures.`
@@ -50,15 +75,17 @@ function failedWeeksLine({ season, weeks }) {
 
 // Two-line header for the three new columns: the label, then the current season (the main value's
 // season; the grey line beneath each cell names its own).
-function TwoLineTh({ label, currentSeason, priorSeason, edge = false }) {
+function TwoLineTh({ label, currentSeason, priorSeason, edge = false, col, sortProps }) {
   return (
-    <th
-      title={`Main value: ${currentSeason ?? '—'}; grey line beneath: ${priorSeason ?? '—'}`}
-      className={`text-right ${edge ? 'px-[18px]' : 'px-2.5'} py-2 font-dp-mono text-[10px] text-dp-muted whitespace-nowrap`}
-    >
-      <div>{label}</div>
-      <div className="text-dp-muted-2 text-[9px]">{currentSeason ?? '—'}</div>
-    </th>
+    <SortTh
+      col={col}
+      label={label}
+      sub={currentSeason ?? '—'}
+      align="right"
+      tooltip={`Main value: ${currentSeason ?? '—'}; grey line beneath: ${priorSeason ?? '—'}`}
+      baseClass={`${edge ? 'px-[18px]' : 'px-2.5'} ${HEAD_TYPE} whitespace-nowrap`}
+      {...sortProps}
+    />
   )
 }
 
@@ -98,6 +125,8 @@ export function DefencesAhead({
 }) {
   const first = weeks[0]
   const last = weeks[weeks.length - 1]
+  const { sortProps, sortRows } = useTableSort({ columns: SORT_COLUMNS, restoreNatural: true })
+  const sorted = sortRows(rows)
   return (
     <div data-testid="defences-ahead" className="bg-dp-card border border-dp-border rounded-[12px] overflow-hidden">
       <div className="flex flex-wrap items-baseline gap-2.5 px-[18px] pt-3.5 pb-3 border-b border-dp-border-row">
@@ -113,20 +142,20 @@ export function DefencesAhead({
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-dp-card-quiet">
-              <th className={`text-left px-[18px] py-2 font-dp-mono text-[10px] text-dp-muted ${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-card`}>DEF</th>
+              <SortTh col="name" label="DEF" baseClass={`px-[18px] ${HEAD_TYPE}`} className={`${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-card`} {...sortProps} />
               <th className="text-left px-2.5 py-2 font-dp-mono text-[10px] text-dp-muted">VS</th>
-              <th className="text-right px-2.5 py-2 font-dp-mono text-[10px] text-dp-muted whitespace-nowrap">{priorSeason ?? '—'} PTS/G</th>
-              <th className="text-right px-2.5 py-2 font-dp-mono text-[10px] text-dp-muted whitespace-nowrap">{currentSeason ?? '—'} SO FAR</th>
-              <th className="text-right px-2.5 py-2 font-dp-mono text-[10px] text-dp-muted">BLENDED</th>
-              <th className="text-right px-2.5 py-2 font-dp-mono text-[10px] text-dp-muted">RANK</th>
-              <TwoLineTh label="PASS YD/G" currentSeason={currentSeason} priorSeason={priorSeason} />
-              <TwoLineTh label="RUSH YD/G" currentSeason={currentSeason} priorSeason={priorSeason} />
-              <TwoLineTh label="RECORD" edge currentSeason={currentSeason} priorSeason={priorSeason} />
+              <SortTh col="prior" label={`${priorSeason ?? '—'} PTS/G`} align="right" baseClass={`px-2.5 ${HEAD_TYPE} whitespace-nowrap`} {...sortProps} />
+              <SortTh col="current" label={`${currentSeason ?? '—'} SO FAR`} align="right" baseClass={`px-2.5 ${HEAD_TYPE} whitespace-nowrap`} {...sortProps} />
+              <SortTh col="blended" label="BLENDED" align="right" baseClass={`px-2.5 ${HEAD_TYPE}`} {...sortProps} />
+              <SortTh col="rank" label="RANK" align="right" baseClass={`px-2.5 ${HEAD_TYPE}`} {...sortProps} />
+              <TwoLineTh label="PASS YD/G" col="pass" sortProps={sortProps} currentSeason={currentSeason} priorSeason={priorSeason} />
+              <TwoLineTh label="RUSH YD/G" col="rush" sortProps={sortProps} currentSeason={currentSeason} priorSeason={priorSeason} />
+              <TwoLineTh label="RECORD" col="record" sortProps={sortProps} edge currentSeason={currentSeason} priorSeason={priorSeason} />
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => {
-              const empty = r.bye || r.opponent == null
+            {sorted.map((r, i) => {
+              const empty = isEmpty(r)
               return (
                 <tr key={`${r.slot}-${r.player_id}-${i}`} data-testid={`ahead-row-${r.player_id}`} className="border-t border-dp-border-row">
                   <td className={`px-[18px] py-2.5 ${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-card`}>
@@ -205,7 +234,7 @@ export function DefencesAhead({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {sorted.map((r, i) => (
                 <tr key={`${r.slot}-${r.player_id}-${i}`} data-testid={`ahead-sched-${r.player_id}`} className="border-t border-dp-border-row">
                   <td className={`px-[18px] py-2 ${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-card`}>
                     <PlayerCell row={cellRow(r)} sub={null} photoFromMd className={PLAYER_CELL_PHONE_CAP} />

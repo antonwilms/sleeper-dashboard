@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PlayerCell, ClickableRow, DeltaCell, PageEyebrow } from '../dp/cells'
+import { PlayerCell, ClickableRow, DeltaCell, PageEyebrow, SortTh } from '../dp/cells'
+import { stop, stopActivate } from '../dp/stopEvents'
+import { useTableSort } from '../../hooks/useTableSort'
 import { WeeklyStrip, WEEKS_STRIP_TITLE } from '../dp/WeeklyStrip'
 import { WeekSlot, WEEK_SLOT_GAP } from '../dp/WeekSlot'
 import { depthLabel } from '../../utils/depthLabel'
@@ -44,7 +46,7 @@ import { WeakestSlots } from './WeakestSlots'
 import { TeamOffences } from './TeamOffences'
 import { DefencesAhead } from './DefencesAhead'
 import { slotLabel } from './slotLabel'
-import { TH_CLASS, DIVIDER } from './tableClasses'
+import { TH_CLASS, TH_SORT_BASE, DIVIDER } from './tableClasses'
 import { injuryShort, OUT_STATUSES } from '../../utils/injuryStatus'
 
 // My Team (src/components/portfolio/Portfolio.jsx) — Portfolio Slice B. The /portfolio screen:
@@ -217,9 +219,6 @@ function SeasonLineCell({ ppg, posRank, games = null }) {
 // in a per-cell popover. The popover is wrapped so opening it never fires ClickableRow's onOpen (the
 // TwoYearRank.jsx precedent); only Enter/Space are stopped on keydown, so Escape still reaches
 // DefinitionPopover's document listener.
-const stop = e => e.stopPropagation()
-const stopActivate = e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation() }
-
 function RosCell({ ros }) {
   if (ros == null) return <span className="text-dp-muted">—</span>
   return (
@@ -561,6 +560,49 @@ export function Portfolio({
 
   const factsFor = useCallback(id => playerFactsById.get(id) ?? EMPTY_FACTS, [playerFactsById])
 
+  // Header sort for the Starting ten and the Bench (view-local, separate state, third click restores).
+  // Each getter returns the value behind the cell's main line, null where it shows — or blank. A "Δ"
+  // key means ROS change in season and projection change out of it.
+  const starterRow = slot => rowById.get(slot.player_id)
+    ?? { player_id: slot.player_id, full_name: slot.name, ktcValue: null }
+  // `read` yields the same facts shape for a starter entry ({ slot, i }) and a bench entry; `proj` is the
+  // bold projected line.
+  const sortColumns = read => {
+    const col = (dir, get) => ({
+      dir,
+      value: e => {
+        const x = read(e)
+        return x == null ? null : get(x) ?? null
+      },
+    })
+    const delta = (last, proj) => (last != null && proj != null ? proj - last : null)
+    return {
+      name: col('asc', x => x.row.full_name || null),
+      last: col('desc', x => x.f.last),
+      soFar: col('desc', x => x.f.soFar?.ppg),
+      ros: col('desc', x => x.f.ros?.value),
+      delta: col('desc', x => (inSeasonLayout ? x.f.ros?.delta : delta(x.f.last, x.proj))),
+      vsMedian: col('desc', x => (x.proj != null && x.bar != null ? x.proj - x.bar.median : null)),
+      proj: col('desc', x => x.proj),
+      posRank: col('asc', x => x.f.posRank?.rank),
+      games: col('desc', x => (x.f.weeks == null ? null : x.f.played)),
+      share: col('desc', x => (inSeasonLayout ? x.f.liveUsage?.share : x.f.share)),
+      snap: col('desc', x => (inSeasonLayout ? x.f.liveUsage?.snap : x.f.snap)),
+      ktc: col('desc', x => x.row.ktcValue),
+      twoYr: col('asc', x => twoYearRanks.get(x.row.player_id)?.rank),
+    }
+  }
+  const startersSort = useTableSort({
+    columns: sortColumns(({ slot }) => (slot.player_id === null
+      ? null
+      : { row: starterRow(slot), f: factsFor(slot.player_id), proj: slot.points, bar: null })),
+    restoreNatural: true,
+  })
+  const benchSort = useTableSort({
+    columns: sortColumns(entry => ({ row: entry.row, f: factsFor(entry.row.player_id), proj: entry.proj, bar: entry.bar })),
+    restoreNatural: true,
+  })
+
   // §3.6 — live file usable but no Starting-ten player carries an in-season record (empty slots excluded).
   const rosMissing = inSeasonLayout && liveRows != null
     && !(myLineup?.slots ?? []).some(s => s.player_id != null && factsFor(s.player_id).ros != null)
@@ -836,7 +878,9 @@ export function Portfolio({
     return Math.max(1, ...vals)
   }, [benchPlayerRows, factsFor])
 
-  const visibleBenchRows = benchExpanded || benchRows.length <= BENCH_COLLAPSED_ROWS ? benchRows : benchRows.slice(0, BENCH_COLLAPSED_ROWS)
+  // Sorted before the collapse slice, so the collapsed Bench shows the top rows by the active sort.
+  const sortedBenchRows = benchSort.sortRows(benchRows)
+  const visibleBenchRows = benchExpanded || benchRows.length <= BENCH_COLLAPSED_ROWS ? sortedBenchRows : sortedBenchRows.slice(0, BENCH_COLLAPSED_ROWS)
 
   const offenceRows = useMemo(() => {
     if (Object.keys(teamMetrics).length === 0) return []
@@ -912,6 +956,21 @@ export function Portfolio({
       </div>
     )
   }
+
+  const sortTh = (sort, col, label, { className = '' } = {}) => (
+    <SortTh col={col} label={label} align="inherit" baseClass={TH_SORT_BASE} className={className} {...sort.sortProps} />
+  )
+  // The header word opens its definition; the rest of the cell sorts.
+  const rosHeader = (
+    <span onClick={stop} onKeyDown={stopActivate}>
+      <DefinitionPopover
+        term="Rest of season"
+        gloss="The preseason projection updated with this season's games."
+      >
+        ROS
+      </DefinitionPopover>
+    </span>
+  )
 
   return (
     <div className="bg-dp-canvas flex flex-col gap-[18px]">
@@ -1114,32 +1173,27 @@ export function Portfolio({
                 <thead className="bg-dp-row-head">
                   <tr>
                     <th className={`${TH_CLASS} pr-1 ${FROZEN_SLOT_W} ${FROZEN_FIRST} bg-dp-row-head`}></th>
-                    <th className={`${TH_CLASS} ${FROZEN_SECOND} ${FROZEN_EDGE} bg-dp-row-head`}>PLAYER</th>
+                    {sortTh(startersSort, 'name', 'PLAYER', { className: `${FROZEN_SECOND} ${FROZEN_EDGE} bg-dp-row-head` })}
                     <th className={TH_CLASS}>STATUS</th>
                     {inSeasonLayout ? (
                       <>
-                        <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'}</th>
-                        <th className={TH_CLASS}>{phaseLiveSeason} so far</th>
-                        <th className={`${TH_CLASS} ${DIVIDER}`}>
-                      <DefinitionPopover
-                        term="Rest of season"
-                        gloss="The preseason projection updated with this season's games."
-                      >
-                        ROS
-                      </DefinitionPopover>
-                    </th>
-                        <th className={TH_CLASS}>Δ</th>
+                        {sortTh(startersSort, 'last', dataSeason ?? '—', { className: DIVIDER })}
+                        {sortTh(startersSort, 'soFar', `${phaseLiveSeason} so far`)}
+                        {sortTh(startersSort, 'ros', rosHeader, { className: DIVIDER })}
+                        {sortTh(startersSort, 'delta', 'Δ')}
                       </>
                     ) : (
                       <>
-                        <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'} → {projSeason ?? '—'} PPG</th>
-                        <th className={TH_CLASS}>Δ</th>
-                        <th className={TH_CLASS}>POS RANK</th>
+                        {sortTh(startersSort, 'proj', `${dataSeason ?? '—'} → ${projSeason ?? '—'} PPG`, { className: DIVIDER })}
+                        {sortTh(startersSort, 'delta', 'Δ')}
+                        {sortTh(startersSort, 'posRank', 'POS RANK')}
                       </>
                     )}
-                    <th className={`${TH_CLASS} ${DIVIDER}`} title={inSeasonLayout ? WEEKS_STRIP_TITLE : undefined}>{inSeasonLayout ? `${phaseLiveSeason} WEEKS` : `GAMES ${dataSeason}`}</th>
-                    <th className={TH_CLASS}>SHARE{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
-                    <th className={TH_CLASS}>SNAP{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
+                    {inSeasonLayout
+                      ? <th className={`${TH_CLASS} ${DIVIDER}`} title={WEEKS_STRIP_TITLE}>{`${phaseLiveSeason} WEEKS`}</th>
+                      : sortTh(startersSort, 'games', `GAMES ${dataSeason}`, { className: DIVIDER })}
+                    {sortTh(startersSort, 'share', `SHARE${inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}`)}
+                    {sortTh(startersSort, 'snap', `SNAP${inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}`)}
                     <th className={`${TH_CLASS} ${DIVIDER}`}>
                       <DefinitionPopover
                         term="Game script"
@@ -1149,12 +1203,12 @@ export function Portfolio({
                       </DefinitionPopover>
                     </th>
                     <th className={`${TH_CLASS} ${DIVIDER}`}>ROLE</th>
-                    <th className={`${TH_CLASS} ${DIVIDER}`}>KTC</th>
-                    <th className={`${TH_CLASS} last:pr-[18px]`}>2-YR RANK</th>
+                    {sortTh(startersSort, 'ktc', 'KTC', { className: DIVIDER })}
+                    {sortTh(startersSort, 'twoYr', '2-YR RANK', { className: 'last:pr-[18px]' })}
                   </tr>
                 </thead>
                 <tbody>
-                  {myLineup.slots.map((slot, i) => {
+                  {startersSort.sortRows((myLineup?.slots ?? []).map((slot, i) => ({ slot, i }))).map(({ slot, i }) => {
                     if (slot.player_id === null) {
                       return (
                         <tr key={i} data-testid={`starter-${i}`} className="border-t border-dp-border-row">
@@ -1321,34 +1375,29 @@ export function Portfolio({
           <table className="w-full text-xs border-collapse">
             <thead className="bg-dp-row-head">
               <tr>
-                <th className={`${TH_CLASS} ${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-row-head`}>PLAYER</th>
+                {sortTh(benchSort, 'name', 'PLAYER', { className: `${FROZEN_FIRST} ${FROZEN_EDGE} bg-dp-row-head` })}
                 <th className={TH_CLASS}>STATUS</th>
                 {inSeasonLayout ? (
                   <>
-                    <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'}</th>
-                    <th className={TH_CLASS}>{phaseLiveSeason} so far</th>
-                    <th className={`${TH_CLASS} ${DIVIDER}`}>
-                  <DefinitionPopover
-                    term="Rest of season"
-                    gloss="The preseason projection updated with this season's games."
-                  >
-                    ROS
-                  </DefinitionPopover>
-                </th>
-                    <th className={TH_CLASS}>Δ</th>
-                    <th className={TH_CLASS}>VS MEDIAN STARTER</th>
+                    {sortTh(benchSort, 'last', dataSeason ?? '—', { className: DIVIDER })}
+                    {sortTh(benchSort, 'soFar', `${phaseLiveSeason} so far`)}
+                    {sortTh(benchSort, 'ros', rosHeader, { className: DIVIDER })}
+                    {sortTh(benchSort, 'delta', 'Δ')}
+                    {sortTh(benchSort, 'vsMedian', 'VS MEDIAN STARTER')}
                   </>
                 ) : (
                   <>
-                    <th className={`${TH_CLASS} ${DIVIDER} text-dp-text`}>{dataSeason ?? '—'} → {projSeason ?? '—'} PPG</th>
-                    <th className={TH_CLASS}>Δ</th>
-                    <th className={TH_CLASS}>VS MEDIAN STARTER</th>
-                    <th className={TH_CLASS}>POS RANK</th>
+                    {sortTh(benchSort, 'proj', `${dataSeason ?? '—'} → ${projSeason ?? '—'} PPG`, { className: DIVIDER })}
+                    {sortTh(benchSort, 'delta', 'Δ')}
+                    {sortTh(benchSort, 'vsMedian', 'VS MEDIAN STARTER')}
+                    {sortTh(benchSort, 'posRank', 'POS RANK')}
                   </>
                 )}
-                <th className={`${TH_CLASS} ${DIVIDER}`} title={inSeasonLayout ? WEEKS_STRIP_TITLE : undefined}>{inSeasonLayout ? `${phaseLiveSeason} WEEKS` : `GAMES ${dataSeason}`}</th>
-                <th className={TH_CLASS}>SHARE{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
-                <th className={TH_CLASS}>SNAP{inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}</th>
+                {inSeasonLayout
+                  ? <th className={`${TH_CLASS} ${DIVIDER}`} title={WEEKS_STRIP_TITLE}>{`${phaseLiveSeason} WEEKS`}</th>
+                  : sortTh(benchSort, 'games', `GAMES ${dataSeason}`, { className: DIVIDER })}
+                {sortTh(benchSort, 'share', `SHARE${inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}`)}
+                {sortTh(benchSort, 'snap', `SNAP${inSeasonLayout ? ` ${phaseLiveSeason ?? '—'}` : ''}`)}
                 <th className={`${TH_CLASS} ${DIVIDER}`}>
                   <DefinitionPopover
                     term="Game script"
@@ -1358,8 +1407,8 @@ export function Portfolio({
                   </DefinitionPopover>
                 </th>
                 <th className={`${TH_CLASS} ${DIVIDER}`}>ROLE</th>
-                <th className={`${TH_CLASS} ${DIVIDER}`}>KTC</th>
-                    <th className={`${TH_CLASS} last:pr-[18px]`}>2-YR RANK</th>
+                {sortTh(benchSort, 'ktc', 'KTC', { className: DIVIDER })}
+                {sortTh(benchSort, 'twoYr', '2-YR RANK', { className: 'last:pr-[18px]' })}
               </tr>
             </thead>
             <tbody>

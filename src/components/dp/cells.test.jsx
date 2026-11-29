@@ -293,3 +293,43 @@ describe('StatusChip', () => {
     expect(contrast(token('dp-caution-text'), token('dp-card'))).toBeGreaterThanOrEqual(4.5)
   })
 })
+
+describe('SortTh props (sortable tables)', () => {
+  const DEFAULT_BASE = 'px-3 py-[9px] first:pl-[18px] last:pr-[18px] font-dp-mono text-[10px] tracking-[0.08em] font-medium uppercase cursor-pointer select-none whitespace-nowrap'
+  const head = props => {
+    cleanup()
+    return render(<table><thead><tr><SortTh label="Player" col="x" sortKey="y" sortAsc={false} onSort={() => {}} {...props} /></tr></thead></table>).container.querySelector('th')
+  }
+
+  it('T3 default props keep today\'s class string and show no ↕', () => {
+    const th = head({})
+    expect(th.className).toBe(`${DEFAULT_BASE} text-left text-dp-muted`)
+    expect(th.textContent).toBe('Player')
+  })
+
+  it('T3 idleHint shows ↕ only while the column is not active', () => {
+    expect(head({ idleHint: true }).textContent).toBe('Player ↕')
+    expect(head({ idleHint: true, sortKey: 'x' }).textContent).toBe('Player ↓')
+  })
+
+  it('T3 baseClass replaces padding and type, keeping cursor-pointer select-none', () => {
+    const cls = head({ baseClass: 'px-1 font-custom' }).className
+    expect(cls).toBe('px-1 font-custom cursor-pointer select-none text-left text-dp-muted')
+    expect(cls).not.toContain('px-3')
+    expect(cls).not.toContain('py-[9px]')
+  })
+
+  it('T3 align center emits text-center only; inherit emits no alignment', () => {
+    const centre = head({ align: 'center' }).className
+    expect(centre).toContain('text-center')
+    expect(centre).not.toContain('text-left')
+    expect(head({ align: 'inherit' }).className).not.toMatch(/text-(left|right|center)/)
+  })
+
+  it('T3 with sub, the arrow stays on the label line', () => {
+    const th = head({ sub: '2026', sortKey: 'x' })
+    const [label, sub] = th.children
+    expect(label.textContent).toBe('Player ↓')
+    expect(sub.textContent).toBe('2026')
+  })
+})

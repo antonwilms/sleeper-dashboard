@@ -42,18 +42,36 @@ export function PageEyebrow({ children }) {
   )
 }
 
-export function SortTh({ label, col, sortKey, sortAsc, onSort, tooltip, align = 'left', className = '' }) {
+const DEFAULT_BASE = 'px-3 py-[9px] first:pl-[18px] last:pr-[18px] font-dp-mono text-[10px] tracking-[0.08em] font-medium uppercase cursor-pointer select-none whitespace-nowrap'
+
+// The one sortable header cell. A caller's `baseClass` replaces padding/type only (no colour, no
+// alignment utility — alignment goes through `align`; `'inherit'` emits none, keeping the browser's
+// centred <th>). `sub` adds a second header line; `idleHint` shows a faint ↕ while inactive.
+export function SortTh({
+  label, col, sortKey, sortAsc, onSort, tooltip, align = 'left', className = '',
+  baseClass = undefined, sub = undefined, idleHint = false,
+}) {
   const active = sortKey === col
-  const inner = <>{label}{active ? (sortAsc ? ' ↑' : ' ↓') : ''}</>
+  const base = baseClass === undefined ? DEFAULT_BASE : `${baseClass} cursor-pointer select-none`
+  const alignCls = align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : align === 'inherit' ? '' : 'text-left'
+  const inner = (
+    <>
+      {label}{active ? (sortAsc ? ' ↑' : ' ↓') : ''}
+      {idleHint && !active && <span aria-hidden="true" className="text-dp-muted-2"> ↕</span>}
+    </>
+  )
   return (
     <th
       onClick={() => onSort(col)}
       title={tooltip}
-      className={`px-3 py-[9px] first:pl-[18px] last:pr-[18px] font-dp-mono text-[10px] tracking-[0.08em] font-medium uppercase cursor-pointer select-none whitespace-nowrap ${
-        align === 'right' ? 'text-right' : 'text-left'
-      } ${active ? 'text-dp-text' : 'text-dp-muted'}${className ? ` ${className}` : ''}`}
+      className={`${base}${alignCls ? ` ${alignCls}` : ''} ${active ? 'text-dp-text' : 'text-dp-muted'}${className ? ` ${className}` : ''}`}
     >
-      {inner}
+      {sub === undefined ? inner : (
+        <>
+          <div>{inner}</div>
+          <div className="text-dp-muted-2 text-[9px]">{sub}</div>
+        </>
+      )}
     </th>
   )
 }

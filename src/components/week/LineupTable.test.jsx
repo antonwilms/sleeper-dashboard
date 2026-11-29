@@ -20,6 +20,9 @@ import { WEEKS_STRIP_TITLE } from '../dp/WeeklyStrip'
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
 
+// A header's words without a sortable header's idle ↕ hint.
+const headText = th => th.textContent.replace(' ↕', '')
+
 function row(overrides = {}) {
   return {
     slot: 'QB', player_id: 'p1', name: 'Player One', position: 'QB', team: 'KC',
@@ -171,7 +174,7 @@ describe('LineupTable — columns (T10)', () => {
     expect(bench).toHaveLength(1)
     const { container, getByText } = render(<LineupTable starters={starters} bench={bench} thisSeason={2026} />)
     const ths = [...container.querySelectorAll('thead tr th')]
-    expect(ths.map(t => t.textContent)).toEqual(COLUMN_ORDER)
+    expect(ths.map(headText)).toEqual(COLUMN_ORDER)
     const bodyRows = [...container.querySelectorAll('tbody tr')].filter(tr => !tr.textContent.startsWith('BENCH'))
     expect(bodyRows.length).toBe(3)
     for (const tr of bodyRows) expect(tr.querySelectorAll('td').length).toBe(19)
@@ -971,7 +974,7 @@ describe('LineupTable — M3 W2 the phone cap survives the hoist', () => {
 describe('LineupTable — pace text reads the glossary', () => {
   it('T1c the PACE header title carries GLOSSARY.pace.definition; the legend states the snaps-within-a-drive meaning', () => {
     const { container, getByTestId } = render(<LineupTable starters={[row()]} bench={[]} thisSeason={2026} />)
-    const th = [...container.querySelectorAll('thead th')].find(el => el.textContent === 'PACE')
+    const th = [...container.querySelectorAll('thead th')].find(el => headText(el) === 'PACE')
     expect(th).toBeDefined()
     expect(th.getAttribute('title')).toContain(GLOSSARY.pace.definition)
     expect(th.getAttribute('title')).toContain('Rank 1 is the fastest')
@@ -1053,7 +1056,7 @@ describe('LineupTable — usage colour and TD column', () => {
         usagePctByPlayer={{ p1: { td: null, snap: 0.5 } }}
       />
     )
-    const heads = [...container.querySelectorAll('thead th')].map(th => th.textContent)
+    const heads = [...container.querySelectorAll('thead th')].map(headText)
     const i = heads.indexOf('TD')
     expect(heads.slice(i - 1, i + 2)).toEqual(['RZ TGT', 'TD', 'SNAP'])
     const td = container.querySelector('tbody [data-testid="col-td"]')
@@ -1081,5 +1084,55 @@ describe('LineupTable — usage colour and TD column', () => {
     expect(text).toContain('A coloured share is how it ranks among this league’s starters at his position')
     expect(text).toContain('the same scale as 2026 WEEKS.')
     expect(text).toContain('uncoloured until he has played 3 games and at least 15 league starters at his position')
+  })
+})
+
+describe('LineupTable — header sort (T5)', () => {
+  // Slot order B, N (no PROJ), A, empty — distinct from both PROJ orders. The bench row's PROJ tops everyone.
+  const starters = [
+    row({ player_id: 'b', name: 'Bravo', points: 20 }),
+    row({ player_id: 'n', name: 'Nolan', points: null }),
+    row({ player_id: 'a', name: 'Alpha', points: 10 }),
+    emptyRow('RB'),
+  ]
+  const bench = [row({ slot: 'BN', player_id: 'x', name: 'Xavier', points: 30 })]
+  const flag = { slotIndex: 1, kind: 'higher', bench: { name: 'Xavier', proj: 30 }, starterProj: 0 }
+  const nameOf = el => el.textContent.match(/Bravo|Nolan|Alpha|Xavier|Empty/)[0]
+
+  function setup() {
+    const { container } = render(<LineupTable starters={starters} bench={bench} startSit={{ flags: [flag] }} />)
+    const order = () => {
+      const trs = [...container.querySelectorAll('tbody tr')]
+      const divider = trs.findIndex(tr => tr.textContent.startsWith('BENCH ·'))
+      const names = list => list.map(tr => nameOf(tr.querySelector('[data-testid="col-player"]')))
+      return { starters: names(trs.slice(0, divider)), bench: names(trs.slice(divider + 1)) }
+    }
+    const proj = () => fireEvent.click([...container.querySelectorAll('thead th')].find(th => th.textContent.startsWith('PROJ')))
+    const flagged = () => nameOf(container.querySelector('[data-testid="startsit-flag"]').closest('[data-testid="col-player"]'))
+    return { order, proj, flagged }
+  }
+
+  it('T5-a PROJ descending: the unprojected player and the empty slot are last among starters; bench stays below', () => {
+    const { order, proj } = setup()
+    proj()
+    expect(order()).toEqual({ starters: ['Bravo', 'Alpha', 'Nolan', 'Empty'], bench: ['Xavier'] })
+  })
+
+  it('T5-b PROJ ascending keeps them last', () => {
+    const { order, proj } = setup()
+    proj()
+    proj()
+    expect(order()).toEqual({ starters: ['Alpha', 'Bravo', 'Nolan', 'Empty'], bench: ['Xavier'] })
+  })
+
+  it('T5-c a third click restores slot order, and a start/sit flag follows its player', () => {
+    const { order, proj, flagged } = setup()
+    expect(flagged()).toBe('Nolan')
+    proj()
+    expect(flagged()).toBe('Nolan')
+    proj()
+    proj()
+    expect(order()).toEqual({ starters: ['Bravo', 'Nolan', 'Alpha', 'Empty'], bench: ['Xavier'] })
+    expect(flagged()).toBe('Nolan')
   })
 })

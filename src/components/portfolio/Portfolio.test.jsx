@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { Portfolio } from './Portfolio'
 import { parseKtcPickRows } from '../../utils/ktcPicks'
 import { AGE_CAUTION } from '../../utils/twoYearBaseline'
@@ -9,6 +9,9 @@ import { PPG_RANK_MIN_GAMES } from '../../utils/weeklyRanks'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
+
+// A header's words without a sortable header's idle ↕ hint.
+const headText = th => th.textContent.replace(' ↕', '')
 
 function baseRow(overrides) {
   return {
@@ -1307,7 +1310,7 @@ describe('Slice D — team offences and GAME SCRIPT', () => {
     },
   })
   const cell = (team, id) => screen.getByTestId(`offence-${team}`).querySelector(`[data-testid="${id}"]`)
-  const headTexts = () => [...screen.getByTestId('team-offences').querySelectorAll('thead th')].map(th => th.textContent)
+  const headTexts = () => [...screen.getByTestId('team-offences').querySelectorAll('thead th')].map(headText)
 
   it('M2a T1 every metric of both old tables renders on My Team in season, in the D2 column order', () => {
     render(<Portfolio {...withData} nflState={REG_WK4_D} playerMap={mapNew} teamContextByYear={{ ...teamContextByYear, 2026: tc2026W() }} gameLogsByYear={logs2026} />)
@@ -1436,7 +1439,7 @@ describe('2-YR RANK column', () => {
   it('Bench: header directly after KTC; rank is league-wide; under marker on the 22-year-old', () => {
     render(<Portfolio playerRows={playerRows} myTeamName="My Team" careerStats={careerStats} playerMap={playerMap} />)
     const bench = screen.getByTestId('bench')
-    const heads = [...bench.querySelectorAll('thead th')].map(th => th.textContent)
+    const heads = [...bench.querySelectorAll('thead th')].map(headText)
     expect(heads[heads.indexOf('KTC') + 1]).toBe('2-YR RANK')
     // other (320 pts, 20.0) outranks mine (160, 10.0) though not rostered by the user → WR2; young (80, 5.0) → WR3
     expect(bench.textContent).toContain('2-yr WR2 · WR2/g')
@@ -1455,7 +1458,7 @@ describe('2-YR RANK column', () => {
       />
     )
     const ten = screen.getByTestId('starting-ten')
-    const heads = [...ten.querySelectorAll('thead th')].map(th => th.textContent)
+    const heads = [...ten.querySelectorAll('thead th')].map(headText)
     expect(heads[heads.indexOf('KTC') + 1]).toBe('2-YR RANK')
     expect(ten.querySelectorAll('tbody tr')[0].querySelector('[data-testid="col-2yr"]').textContent).toBe('2-yr WR2 · WR2/g')
     expect(ten.querySelector('[data-testid="starter-1"]').querySelector('[data-testid="col-2yr"]').textContent).toBe('')
@@ -1554,7 +1557,7 @@ describe('Starting ten / Bench — one table', () => {
   it('STATUS sits directly after PLAYER in both tables, header and rows', () => {
     renderIt()
     for (const table of [screen.getByTestId('starting-ten'), screen.getByTestId('bench')]) {
-      const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent)
+      const heads = [...table.querySelectorAll('thead th')].map(headText)
       expect(heads[heads.indexOf('PLAYER') + 1]).toBe('STATUS')
       const player = table.querySelector('tbody tr [data-testid="col-player"]')
       expect(player.nextElementSibling.getAttribute('data-testid')).toBe('col-status')
@@ -1613,5 +1616,117 @@ describe('Starting ten and Bench frozen columns (T20)', () => {
     const label = recFlex.querySelector('span')
     expect(label.className).toContain('w-[34px]')
     expect(label.className).toContain('truncate')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Header sort — Starting ten (T6) and Bench (T7)
+// ---------------------------------------------------------------------------
+describe('header sort', () => {
+  const header = (tableId, label) => [...screen.getByTestId(tableId).querySelectorAll('thead th')].find(th => headText(th).includes(label))
+  const ids = tableId => [...within(screen.getByTestId(tableId)).getAllByTestId('col-player')].map(td => td.textContent.match(/Player [a-z0-9]+/)[0].slice(7))
+  const rosterOf = list => [{
+    rosterId: 1, teamName: 'My Team', starters: [], reserve: [],
+    bench: list.map(([id, position]) => ({ id, slot: 'Bench', full_name: `Player ${id}`, position })),
+  }]
+  const rowsOf = list => list.map(([id, position, extra]) => baseRow({
+    player_id: id, position, full_name: `Player ${id}`, ownerTeamName: 'My Team', ...extra,
+  }))
+
+  describe('Starting ten (T6)', () => {
+    // Slot order qb, rb, wr, te; qb has no projection.
+    const list = [['qb', 'QB'], ['rb', 'RB'], ['wr', 'WR'], ['te', 'TE']]
+    const props = {
+      playerRows: rowsOf(list), rosterTeams: rosterOf(list), myTeamName: 'My Team',
+      rosterPositions: ['QB', 'RB', 'WR', 'TE', 'BN'],
+      careerStats: { 2025: Object.fromEntries(list.map(([id]) => [id, { fantasyPoints: 100, gamesPlayed: 10 }])) },
+      seasonProjections: { rb: { projectedPPG: 10 }, wr: { projectedPPG: 20 }, te: { projectedPPG: 15 } },
+    }
+    const clickPpg = times => { for (let i = 0; i < times; i++) fireEvent.click(header('starting-ten', 'PPG')) }
+
+    it('T6-a PPG descending puts the unprojected starter last', () => {
+      render(<Portfolio {...props} />)
+      expect(ids('starting-ten')).toEqual(['qb', 'rb', 'wr', 'te'])
+      clickPpg(1)
+      expect(ids('starting-ten')).toEqual(['wr', 'te', 'rb', 'qb'])
+    })
+
+    it('T6-b PPG ascending keeps it last', () => {
+      render(<Portfolio {...props} />)
+      clickPpg(2)
+      expect(ids('starting-ten')).toEqual(['rb', 'te', 'wr', 'qb'])
+    })
+
+    it('T6-c a third click restores slot order', () => {
+      render(<Portfolio {...props} />)
+      clickPpg(3)
+      expect(ids('starting-ten')).toEqual(['qb', 'rb', 'wr', 'te'])
+    })
+
+    const ins = value => ({ projectedPPG: value, inSeason: { n: 3, ros: { prior: value, weight: 0.3, value } } })
+    const inSeason = {
+      ...props,
+      seasonProjections: { qb: { projectedPPG: 8 }, rb: ins(10), wr: ins(20), te: ins(15) },
+      nflState: { week: 4, season: '2026', season_type: 'regular', season_start_date: '2026-09-09' },
+      liveSeasonTotals: { season: 2026, complete: true, players: { wr: { gamesPlayed: 3, fantasyPoints: 60, scoringBasis: 'league' } } },
+    }
+
+    it('T6 in season the ↕ beside ROS sorts', () => {
+      render(<Portfolio {...inSeason} />)
+      expect(ids('starting-ten')).toEqual(['qb', 'rb', 'wr', 'te'])
+      fireEvent.click(header('starting-ten', 'ROS').querySelector('[aria-hidden="true"]'))
+      expect(ids('starting-ten')).toEqual(['wr', 'te', 'rb', 'qb'])
+    })
+
+    it('T6 in season the ROS word opens its definition without sorting', () => {
+      render(<Portfolio {...inSeason} />)
+      // precondition: ROS-descending (wr, te, rb, qb) differs from slot order
+      const before = ids('starting-ten')
+      expect(before).not.toEqual(['wr', 'te', 'rb', 'qb'])
+      fireEvent.click(within(header('starting-ten', 'ROS')).getByRole('button', { name: 'ROS' }))
+      expect(screen.getByRole('dialog').textContent).toContain('Rest of season')
+      expect(ids('starting-ten')).toEqual(before)
+      expect(header('starting-ten', 'ROS').textContent).not.toMatch(/[↑↓]/)
+    })
+  })
+
+  describe('Bench (T7)', () => {
+    // b01…b12 on the bench: projection rises with the number, KTC falls; b12 (top projection) has no KTC.
+    const nums = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
+    const list = [
+      ['qb', 'QB', { ktcValue: 9000 }],
+      ...nums.map(n => [`b${n}`, 'WR', { ktcValue: n === '12' ? null : (13 - Number(n)) * 100 }]),
+    ]
+    const props = {
+      playerRows: rowsOf(list).map(r => ({ ...r, projectedPPG: r.player_id === 'qb' ? 20 : Number(r.player_id.slice(1)) })),
+      rosterTeams: rosterOf(list), myTeamName: 'My Team', rosterPositions: ['QB', 'BN'],
+      seasonProjections: Object.fromEntries(list.map(([id]) => [id, { projectedPPG: id === 'qb' ? 20 : Number(id.slice(1)) }])),
+    }
+    const range = (from, to) => nums.slice(from - 1, to).map(n => `b${n}`)
+    const setup = clicks => {
+      render(<Portfolio {...props} />)
+      for (let i = 0; i < clicks; i++) fireEvent.click(header('bench', 'KTC'))
+    }
+    const expand = () => fireEvent.click(screen.getByTestId('bench-toggle'))
+
+    it('T7-a KTC descending: the no-KTC player is outside the collapsed top ten and last when expanded', () => {
+      setup(1)
+      expect(ids('bench')).toEqual(range(1, 10))
+      expand()
+      expect(ids('bench')).toEqual([...range(1, 11), 'b12'])
+    })
+
+    it('T7-b KTC ascending keeps him last', () => {
+      setup(2)
+      expand()
+      expect(ids('bench')).toEqual([...range(1, 11).reverse(), 'b12'])
+    })
+
+    it('T7-c a third click restores the projection order', () => {
+      setup(3)
+      expect(ids('bench')).toEqual(range(3, 12).reverse())
+      expand()
+      expect(ids('bench')).toEqual(range(1, 12).reverse())
+    })
   })
 })

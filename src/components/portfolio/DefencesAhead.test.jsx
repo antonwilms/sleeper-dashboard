@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, cleanup } from '@testing-library/react'
+import { render, cleanup, fireEvent } from '@testing-library/react'
 import { DefencesAhead } from './DefencesAhead'
 
 expect.extend(jestDomMatchers)
@@ -193,5 +193,43 @@ describe('DefencesAhead — part (b)', () => {
       expect(el.style.background).toBe('')
       expect(el.style.backgroundColor).toBe('')
     }
+  })
+})
+
+describe('DefencesAhead — header sort (T9)', () => {
+  // The bye row's hidden prior is the highest, so a getter reading it would put it first on descending.
+  const rows = [
+    aheadRow({ player_id: 'p1', prior: 10 }),
+    aheadRow({ player_id: 'p2', prior: 30, bye: true, opponent: null, opponentEra: null }),
+    aheadRow({ player_id: 'p3', prior: 20 }),
+  ]
+  function setup() {
+    const { container } = render(<DefencesAhead rows={rows} weeks={[5]} currentWeek={4} liveSeason={2026} priorSeason={2025} currentSeason={2026} scheduleLoaded />)
+    const ids = prefix => [...container.querySelectorAll(`[data-testid^="${prefix}"]`)].map(tr => tr.getAttribute('data-testid').replace(prefix, ''))
+    const click = () => fireEvent.click([...container.querySelectorAll('thead th')].find(th => th.textContent.startsWith('2025 PTS/G')))
+    return { week: () => ids('ahead-row-'), grid: () => ids('ahead-sched-'), click }
+  }
+
+  it('T9-a prior descending puts the bye row last, and the rest-of-season grid follows', () => {
+    const { week, grid, click } = setup()
+    click()
+    expect(week()).toEqual(['p3', 'p1', 'p2'])
+    expect(grid()).toEqual(['p3', 'p1', 'p2'])
+  })
+
+  it('T9-b prior ascending keeps the bye row last', () => {
+    const { week, click } = setup()
+    click()
+    click()
+    expect(week()).toEqual(['p1', 'p3', 'p2'])
+  })
+
+  it('T9-c a third click restores the given order', () => {
+    const { week, grid, click } = setup()
+    click()
+    click()
+    click()
+    expect(week()).toEqual(['p1', 'p2', 'p3'])
+    expect(grid()).toEqual(['p1', 'p2', 'p3'])
   })
 })

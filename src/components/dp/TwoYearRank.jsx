@@ -1,8 +1,7 @@
 import { DefinitionPopover } from './DefinitionPopover'
 import { RankPair } from './RankPair'
+import { stop } from './stopEvents'
 import { AGE_CAUTION } from '../../utils/twoYearBaseline'
-
-const stop = e => e.stopPropagation()
 
 const TWO_YEAR_GLOSS = 'Rank among veterans at this position over the last two completed seasons, in league scoring: first by total points across both seasons, then (/g) by points per game averaged over the seasons with 8+ games. In the dynasty history tests (S3/S4a, seasons 2015–2022) the dynasty score did not beat the per-game ranking.'
 

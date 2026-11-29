@@ -1,4 +1,4 @@
-import { ClickableRow, PlayerCell, StatusChip } from '../dp/cells'
+import { ClickableRow, PlayerCell, StatusChip, SortTh } from '../dp/cells'
 import { FrozenScroll } from '../dp/FrozenScroll'
 import { allowsToneClass } from '../dp/allowsTone'
 import {
@@ -14,10 +14,11 @@ import { GLOSSARY } from '../../utils/metricGlossary'
 import { depthLabel } from '../../utils/depthLabel'
 import { scaleCss, scaleInk } from '../../utils/percentileColour'
 import { USAGE_POOL_MIN_PLAYERS, USAGE_POOL_MIN_WEEKS } from '../../utils/usagePercentiles'
+import { useTableSort } from '../../hooks/useTableSort'
 
 // weekly-decision-1-lineup.md §6, weekly-decision-2a-lineup-truth.md §6, week-lineup-cleanup.md §6 —
-// starters as set in Sleeper, slot by slot, then the bench. Nothing on this table ranks or selects
-// players. Fixed columns SLOT · PLAYER (both frozen, dp/frozen.js) · PROJ · OURS · VS, then the matchup
+// starters as set in Sleeper, slot by slot, then the bench. Rows open in that slot order; a header click
+// re-orders the view only (starters and bench separately, third click restores). Fixed columns SLOT · PLAYER (both frozen, dp/frozen.js) · PROJ · OURS · VS, then the matchup
 // columns (IMPLIED, SPREAD, ALLOWED / G, YDS ALLOWED, PACE, PROE) and the usage columns, all always
 // shown (one view since week-lineup-readability-a.md). Presentational,
 // props-only, no fetching. Player rows open the player pop-up (mouse and keyboard); empty slots are
@@ -446,10 +447,44 @@ export function LineupTable({
 
 const COLUMN_COUNT = 19
 
+// Header-sort columns (dir = first-click direction). Each getter returns the value behind the cell's main
+// line and null exactly where the cell renders — or blank; `e` is { r, i } so a row keeps its slot index.
+function lineupColumns({ matchupCols, ownByPlayer, oursPending }) {
+  const num = (dir, get) => ({ dir, value: e => get(e.r) ?? null })
+  const matchup = (dir, get) => num(dir, r => get(matchupCols?.[r.player_id]))
+  const usage = key => num('desc', r => r.usage?.[key])
+  return {
+    name: num('asc', r => (r.player_id == null ? null : r.name || null)),
+    proj: num('desc', r => r.points),
+    ours: num('desc', r => (oursPending ? null : ownByPlayer?.[r.player_id]?.value)),
+    implied: matchup('desc', c => c?.implied),
+    spread: matchup('asc', c => c?.spread),
+    allows: num('desc', r => (r.player_id == null || r.bye ? null : r.allows)),
+    yds: matchup('desc', c => c?.yards?.current),
+    pace: matchup('asc', c => c?.pace?.value),
+    proe: matchup('desc', c => c?.proe?.value),
+    rush: usage('rush'),
+    target: usage('target'),
+    touch: usage('touch'),
+    rzRush: usage('rzRush'),
+    rzTarget: usage('rzTarget'),
+    td: num('desc', r => r.counts?.td),
+    snap: usage('snap'),
+  }
+}
+
 function LineupTableBody({ starters, bench, priorSnapByPlayer, ownByPlayer, matchupCols, oursPending, defenceSeason, onOpenPlayerDetail, lastSeason, thisSeason, startSit, legendLead, stripByPlayer, usageTrendByPlayer, usagePctByPlayer, percentileBasis }) {
+  const { sortProps, sortRows } = useTableSort({ columns: lineupColumns({ matchupCols, ownByPlayer, oursPending }), restoreNatural: true })
+  const starterEntries = sortRows(starters.map((r, i) => ({ r, i })))
+  const benchEntries = sortRows(bench.map((r, i) => ({ r, i })))
   const flagsBySlot = new Map((startSit?.flags ?? []).map(f => [f.slotIndex, f]))
   const rowProps = { priorSnapByPlayer, ownByPlayer, matchupCols, oursPending, lastSeason, thisSeason, onOpenPlayerDetail, stripByPlayer, usageTrendByPlayer, usagePctByPlayer, percentileBasis }
   const TH = 'font-dp-mono text-[10px] tracking-[0.08em] font-medium text-dp-muted whitespace-nowrap px-2.5 py-2.5'
+  const SORT_TYPE = 'font-dp-mono text-[10px] tracking-[0.08em] font-medium whitespace-nowrap py-2.5'
+  const SORT_BASE = `${SORT_TYPE} px-2.5`
+  const sortTh = (col, label, { align = 'right', tooltip, baseClass = SORT_BASE, className } = {}) => (
+    <SortTh col={col} label={label} align={align} tooltip={tooltip} baseClass={baseClass} className={className} {...sortProps} />
+  )
   return (
     <div className="bg-dp-card border border-dp-border rounded-[12px] overflow-hidden">
       <div className="flex items-baseline gap-2.5 px-[18px] py-3 border-b border-dp-border-row flex-wrap">
@@ -463,65 +498,30 @@ function LineupTableBody({ starters, bench, priorSnapByPlayer, ownByPlayer, matc
           <thead>
             <tr className="bg-dp-card-quiet border-b border-dp-border">
               <th className={`${TH} pl-[18px] pr-1 ${FROZEN_SLOT_W} ${FROZEN_FIRST} bg-dp-card-quiet`}></th>
-              <th className={`${TH} text-left ${FROZEN_SECOND} bg-dp-card-quiet ${FROZEN_EDGE}`}>PLAYER</th>
-              <th className={`${TH} text-right text-dp-text px-3`}>PROJ</th>
-              <th
-                className={`${TH} text-right`}
-                title="Our number: the season projection nudged by this week's Vegas implied team total. A heuristic, not a model. A QB is valued only if he starts this week."
-              >
-                OURS
-              </th>
+              {sortTh('name', 'PLAYER', { align: 'left', className: `${FROZEN_SECOND} bg-dp-card-quiet ${FROZEN_EDGE}` })}
+              {sortTh('proj', 'PROJ', { baseClass: SORT_TYPE, className: 'px-3' })}
+              {sortTh('ours', 'OURS', { tooltip: "Our number: the season projection nudged by this week's Vegas implied team total. A heuristic, not a model. A QB is valued only if he starts this week." })}
               <th className={`${TH} text-left`}>VS</th>
-              <th
-                className={`${TH} text-right`}
-                title="His team's Vegas implied points this week. The one matchup input our backtest found useful (OURS uses it)."
-              >
-                IMPLIED
-              </th>
-              <th
-                className={`${TH} text-right`}
-                title="His team's point spread this week: negative means favoured (−3.0 = expected to win by 3). Opponent's implied total minus his team's."
-              >
-                SPREAD
-              </th>
-              <th
-                className={`${TH} text-left`}
-                title="Opponent defence: fantasy points per game it allows to all players at his position combined (every WR, split backfields in full), blended with last season, in this league's scoring. A group total — not comparable to one player's PROJ. Rank 1 is the toughest of 32."
-              >
-                ALLOWED / G
-              </th>
-              <th
-                className={`${TH} text-right`}
-                title={`Opponent's yards allowed per game for his play type — passing (net of sacks) for QB, WR and TE, rushing for RB — ${thisSeason ?? 'this season'} so far; grey is ${defenceSeason ?? 'last season'}.`}
-              >
-                YDS ALLOWED
-              </th>
-              <th
-                className={`${TH} text-right`}
-                title={`His team's pace, ${thisSeason ?? 'this season'} so far (nflverse team context): ${GLOSSARY.pace.definition} Rank 1 is the fastest.`}
-              >
-                PACE
-              </th>
-              <th
-                className={`${TH} text-right`}
-                title={`His team's pass rate over expected, ${thisSeason ?? 'this season'} so far. Rank 1 is the most pass-leaning.`}
-              >
-                PROE
-              </th>
-              <th className={`${TH} text-right`} title="Carries · share of team rush attempts">RUSH</th>
-              <th className={`${TH} text-right`} title="Targets · share of team pass attempts">TARGET</th>
-              <th className={`${TH} text-right`} title="Carries + receptions · share of team rush + pass attempts">TOUCH</th>
-              <th className={`${TH} text-right`} title="Red-zone carries · share of team red-zone rush attempts">RZ RUSH</th>
-              <th className={`${TH} text-right`} title="Red-zone targets · share of team red-zone pass attempts">RZ TGT</th>
-              <th className={`${TH} text-right`} title="Rushing + receiving TDs · share of team rushing + receiving TDs (a QB: passing + rushing TDs, count only). TD share is noisy on small samples — the count beside it shows the sample.">TD</th>
-              <th className={`${TH} text-right`} title={`Offensive snaps · share of his team's; the grey line is ${lastSeason ?? 'last season'}`}>SNAP</th>
+              {sortTh('implied', 'IMPLIED', { tooltip: "His team's Vegas implied points this week. The one matchup input our backtest found useful (OURS uses it)." })}
+              {sortTh('spread', 'SPREAD', { tooltip: "His team's point spread this week: negative means favoured (−3.0 = expected to win by 3). Opponent's implied total minus his team's." })}
+              {sortTh('allows', 'ALLOWED / G', { align: 'left', tooltip: "Opponent defence: fantasy points per game it allows to all players at his position combined (every WR, split backfields in full), blended with last season, in this league's scoring. A group total — not comparable to one player's PROJ. Rank 1 is the toughest of 32." })}
+              {sortTh('yds', 'YDS ALLOWED', { tooltip: `Opponent's yards allowed per game for his play type — passing (net of sacks) for QB, WR and TE, rushing for RB — ${thisSeason ?? 'this season'} so far; grey is ${defenceSeason ?? 'last season'}.` })}
+              {sortTh('pace', 'PACE', { tooltip: `His team's pace, ${thisSeason ?? 'this season'} so far (nflverse team context): ${GLOSSARY.pace.definition} Rank 1 is the fastest.` })}
+              {sortTh('proe', 'PROE', { tooltip: `His team's pass rate over expected, ${thisSeason ?? 'this season'} so far. Rank 1 is the most pass-leaning.` })}
+              {sortTh('rush', 'RUSH', { tooltip: 'Carries · share of team rush attempts' })}
+              {sortTh('target', 'TARGET', { tooltip: 'Targets · share of team pass attempts' })}
+              {sortTh('touch', 'TOUCH', { tooltip: 'Carries + receptions · share of team rush + pass attempts' })}
+              {sortTh('rzRush', 'RZ RUSH', { tooltip: 'Red-zone carries · share of team red-zone rush attempts' })}
+              {sortTh('rzTarget', 'RZ TGT', { tooltip: 'Red-zone targets · share of team red-zone pass attempts' })}
+              {sortTh('td', 'TD', { tooltip: 'Rushing + receiving TDs · share of team rushing + receiving TDs (a QB: passing + rushing TDs, count only). TD share is noisy on small samples — the count beside it shows the sample.' })}
+              {sortTh('snap', 'SNAP', { tooltip: `Offensive snaps · share of his team's; the grey line is ${lastSeason ?? 'last season'}` })}
               <th className={`${TH} text-left pr-[18px]`} title={WEEKS_STRIP_TITLE}>
                 {thisSeason != null ? `${thisSeason} WEEKS` : 'WEEKS'}
               </th>
             </tr>
           </thead>
           <tbody>
-            {starters.map((r, i) => <LineupRow key={`starter-${r.slot}-${i}`} r={r} i={i} flag={flagsBySlot.get(i) ?? null} {...rowProps} />)}
+            {starterEntries.map(({ r, i }) => <LineupRow key={`starter-${r.slot}-${i}`} r={r} i={i} flag={flagsBySlot.get(i) ?? null} {...rowProps} />)}
             {bench.length > 0 && (
               <tr>
                 <td colSpan={COLUMN_COUNT} className="px-[18px] py-1.5 border-t border-dp-border-row bg-dp-card-quiet font-dp-mono text-[9px] tracking-[0.1em] text-dp-muted">
@@ -529,7 +529,7 @@ function LineupTableBody({ starters, bench, priorSnapByPlayer, ownByPlayer, matc
                 </td>
               </tr>
             )}
-            {bench.map((r, i) => <LineupRow key={`bench-${r.player_id}-${i}`} r={r} i={i} {...rowProps} />)}
+            {benchEntries.map(({ r, i }) => <LineupRow key={`bench-${r.player_id}-${i}`} r={r} i={i} {...rowProps} />)}
           </tbody>
         </table>
       </FrozenScroll>

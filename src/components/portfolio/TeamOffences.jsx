@@ -3,12 +3,16 @@ import { DefinitionPopover } from '../dp/DefinitionPopover'
 import { ordinal } from '../../utils/environment'
 import { GLOSSARY } from '../../utils/metricGlossary'
 import { PRIOR_WEIGHT_GAMES } from '../../utils/opponentStrength'
-import { TH_CLASS, DIVIDER } from './tableClasses'
+import { TH_CLASS, TH_SORT_BASE, DIVIDER } from './tableClasses'
 import { TeamLogo } from '../dp/SleeperImages'
+import { SortTh } from '../dp/cells'
+import { stop, stopActivate } from '../dp/stopEvents'
+import { useTableSort } from '../../hooks/useTableSort'
 
 // Portfolio Slice D — "The offences your starters play in". Props-only, like LeagueLadders /
 // WeakestSlots: Portfolio assembles the rows (already sorted, starters' teams first) and this
-// component computes nothing from raw loaders. View-layer only.
+// component computes nothing from raw loaders. View-layer only. A header click re-orders the visible
+// rows (third click restores the given order).
 //
 // Colour is this table's verdict channel. Rank tone = blue at top-8, amber at bottom-8, neutral
 // between; `invert` flips it where a LOW rank number is bad news for my player (SOS: 1 = hardest;
@@ -56,13 +60,31 @@ function Num({ value, format, cls = 'text-dp-text', testId, title }) {
 
 const POS_ORDER = ['QB', 'RB', 'WR', 'TE']
 
+// Header-sort columns (dir = first-click direction), each the number behind the cell, null where it shows —.
+const num = (dir, key) => ({ dir, value: r => r[key] })
+const SORT_COLUMNS = {
+  team: num('asc', 'team'),
+  pts: num('desc', 'pointsPerGame'),
+  allowed: num('desc', 'pointsAllowedPerGame'),
+  margin: num('desc', 'marginPerGame'),
+  weekMargin: { dir: 'desc', value: r => r.weekMargin?.margin ?? null },
+  epa: num('desc', 'epaPerPlay'),
+  proe: num('desc', 'proe'),
+  pace: num('asc', 'pace'),
+  plays: num('desc', 'playsPerGame'),
+  rz: num('desc', 'rzTripsPerGame'),
+  defEpa: num('asc', 'defEpaPerPlay'),
+  qb: { dir: 'desc', value: r => r.qb?.epaPerAtt ?? null },
+}
+
 export function TeamOffences({
   rows = [], season = null, sosSeason = null, rankedTeamCount = 0, fpaCurrentSeason = null,
   priorSeason = null, inSeason = false, liveSeason = null, fallback = false,
 }) {
   const [expanded, setExpanded] = useState(false)
   const hasBenchOnly = rows.some(r => !r.hasStarter)
-  const visible = expanded ? rows : rows.filter(r => r.hasStarter)
+  const { sortProps, sortRows } = useTableSort({ columns: SORT_COLUMNS, restoreNatural: true })
+  const visible = sortRows(expanded ? rows : rows.filter(r => r.hasStarter))
 
   const liveShown = inSeason && season === liveSeason
   // The defence blend's prior season (last season's weekly rows); falls back to `season`.
@@ -83,13 +105,18 @@ export function TeamOffences({
     ? 'One game: points scored minus points allowed in the team’s most recent regular-season game before this week — the closest available proxy for time spent leading or trailing, which no field here carries directly.'
     : `No ${liveSeason} games loaded yet, so there is no last week to show.`
 
-  const th = (label, { divider = false, popover = null } = {}) => (
-    <th className={`${TH_CLASS} ${divider ? DIVIDER : ''}`}>
-      {popover
-        ? <DefinitionPopover term={popover.term ?? label} gloss={popover.gloss} field={popover.field}>{label}</DefinitionPopover>
-        : label}
-    </th>
-  )
+  const th = (label, { col = null, divider = false, popover = null } = {}) => {
+    // The header word opens its definition; the rest of a sortable cell sorts.
+    const content = popover
+      ? (
+        <span onClick={stop} onKeyDown={stopActivate}>
+          <DefinitionPopover term={popover.term ?? label} gloss={popover.gloss} field={popover.field}>{label}</DefinitionPopover>
+        </span>
+      )
+      : label
+    if (col == null) return <th className={`${TH_CLASS} ${divider ? DIVIDER : ''}`}>{content}</th>
+    return <SortTh col={col} label={content} align="inherit" baseClass={TH_SORT_BASE} className={divider ? DIVIDER : ''} {...sortProps} />
+  }
 
   return (
     <div data-testid="team-offences" className="bg-dp-card border border-dp-border rounded-[12px] overflow-hidden">
@@ -119,34 +146,34 @@ export function TeamOffences({
         <table className="w-full text-xs border-collapse">
           <thead className="bg-dp-row-head">
             <tr>
-              {th('TEAM')}
+              {th('TEAM', { col: 'team' })}
               {th('YOUR PLAYERS')}
-              {th('PTS/G', { divider: true })}
-              {th('PTS ALLOWED')}
-              {th('MARGIN')}
-              {inSeason && th('WEEK MARGIN', { popover: {
+              {th('PTS/G', { col: 'pts', divider: true })}
+              {th('PTS ALLOWED', { col: 'allowed' })}
+              {th('MARGIN', { col: 'margin' })}
+              {inSeason && th('WEEK MARGIN', { col: 'weekMargin', popover: {
                 gloss: weekMarginGloss,
                 field: 'teamcontext off.pointsScored − def.pointsAllowed, latest REG week before this one',
               } })}
-              {th('OFF EPA/PL', { divider: true })}
-              {th('PROE', { popover: {
+              {th('OFF EPA/PL', { col: 'epa', divider: true })}
+              {th('PROE', { col: 'proe', popover: {
                 gloss: 'Pass rate over expected: how much more (or less) the team passes than its down, distance and score would predict. Positive = throws more than the situation calls for.',
                 field: 'teamcontext off.passPlays ÷ off.plays − off.proeXpassSum ÷ off.proePlays, REG weeks summed',
               } })}
-              {th('PACE', { popover: {
+              {th('PACE', { col: 'pace', popover: {
                 gloss: `${GLOSSARY.pace.definition} Blue = the eight fastest.`,
                 field: 'teamcontext off.neutralSeconds ÷ off.neutralGaps, REG weeks summed',
               } })}
-              {th('PLAYS/G')}
-              {th('RZ TRIPS/G', { popover: {
+              {th('PLAYS/G', { col: 'plays' })}
+              {th('RZ TRIPS/G', { col: 'rz', popover: {
                 gloss: 'Red-zone trips per game — drives inside the opponent 20. More trips means more scoring chances for the players who work there.',
                 field: 'teamcontext off.rzTrips ÷ REG games',
               } })}
-              {th('DEF EPA ALL', { popover: {
+              {th('DEF EPA ALL', { col: 'defEpa', popover: {
                 gloss: 'Expected points added per play the defence allows. Lower is better for the defence, so blue here means a stingy defence and amber a leaky one.',
                 field: 'teamcontext def.epaSum ÷ def.epaPlays, REG weeks summed',
               } })}
-              {th(`QB ${season} · EPA/ATT`, { divider: true, popover: {
+              {th(`QB ${season} · EPA/ATT`, { col: 'qb', divider: true, popover: {
                 term: 'QB · EPA/ATT',
                 gloss: liveShown
                   ? `${season}'s passer with the most attempts so far, and his EPA per attempt.`

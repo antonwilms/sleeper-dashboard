@@ -320,3 +320,42 @@ describe('TeamOffences — PACE gloss reads the glossary', () => {
     expect(text).toContain('Blue = the eight fastest.')
   })
 })
+
+describe('TeamOffences — header sort (T8)', () => {
+  const rows = [
+    baseRow({ team: 'DET', pointsPerGame: 20, proe: 0.01 }),
+    nullRow(),
+    baseRow({ team: 'GB', pointsPerGame: 28, proe: 0.05 }),
+  ]
+  const order = () => [...screen.getByTestId('team-offences').querySelectorAll('tbody tr')].map(tr => tr.getAttribute('data-testid').replace('offence-', ''))
+  const header = label => [...screen.getByTestId('team-offences').querySelectorAll('thead th')].find(th => th.textContent.startsWith(label))
+
+  it('T8-a PTS/G descending puts the null row last', () => {
+    renderRows(rows)
+    fireEvent.click(header('PTS/G'))
+    expect(order()).toEqual(['GB', 'DET', 'CHI'])
+  })
+
+  it('T8-b PTS/G ascending keeps the null row last', () => {
+    renderRows(rows)
+    fireEvent.click(header('PTS/G'))
+    fireEvent.click(header('PTS/G'))
+    expect(order()).toEqual(['DET', 'GB', 'CHI'])
+  })
+
+  it('T8-c a third click restores the given order', () => {
+    renderRows(rows)
+    for (let i = 0; i < 3; i++) fireEvent.click(header('PTS/G'))
+    expect(order()).toEqual(['DET', 'CHI', 'GB'])
+  })
+
+  it('T8 the PROE word opens its definition without sorting', () => {
+    // precondition: a PROE-descending order would differ from the given one
+    expect([...rows].sort((a, b) => (b.proe ?? -Infinity) - (a.proe ?? -Infinity)).map(r => r.team)).not.toEqual(rows.map(r => r.team))
+    renderRows(rows)
+    fireEvent.click(screen.getByRole('button', { name: 'PROE' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(order()).toEqual(['DET', 'CHI', 'GB'])
+    expect(header('PROE').textContent).not.toMatch(/[↑↓]/)
+  })
+})
