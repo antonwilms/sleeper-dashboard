@@ -118,7 +118,7 @@ from this season's games opens in a per-cell `DefinitionPopover` (opening it doe
 
 *Ladders, weakest slots, offences.* In season the ladders' first column is `{liveSeason} · SO FAR` (the
 `live*` fields `buildPositionLadders` adds when every lineup carries a `live` side) left of `ROS`
-(`{projSeason} · PROJECTED` when ROS is not shown), and `MOVE` is `liveMove`. Weakest slots stack a
+(`{projSeason} · PROJECTED` when ROS is not shown), and `MOVE` is `liveMove`. Each ladder cell is a dot per team on a points-per-game axis shared by the row's two columns, with the user's dot highlighted, a density curve behind, and a hover readout. Weakest slots stack a
 `{liveSeason} so far` line (`attachLiveSlotComparison`: the slot player's live PPG against the other teams'
 live median at that slot) over the ROS loss, ranked by the ROS loss. The offences table reads the
 live season's team context when `teamContextByYear[liveSeason].complete` (App loads `dataSeason + 1` into

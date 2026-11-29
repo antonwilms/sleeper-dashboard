@@ -1260,7 +1260,7 @@ export function Portfolio({
 
       {/* ── Where you rank / Weakest slots ── */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-[18px] items-start">
-        <LeagueLadders ladders={ladders} teamCount={teamCount} dataSeason={dataSeason} projSeason={projSeason} inSeason={inSeasonLayout} liveSeason={phaseLiveSeason} rosReady={rosTileReady} />
+        <LeagueLadders ladders={ladders} teamCount={teamCount} myRosterId={myRosterId} dataSeason={dataSeason} projSeason={projSeason} inSeason={inSeasonLayout} liveSeason={phaseLiveSeason} rosReady={rosTileReady} />
         <WeakestSlots rows={weakestRows} slots={myLineup?.slots ?? []} inSeason={inSeasonLayout} liveSeason={phaseLiveSeason} teamOf={id => rowById.get(id)?.nfl_team ?? null} />
       </div>
 

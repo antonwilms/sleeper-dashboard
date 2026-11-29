@@ -1,19 +1,31 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { LeagueLadders } from './LeagueLadders'
+import { buildPositionLadders } from '../../utils/lineup'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
 
+// F12 — one ladder row, twelve teams, mine = rosterId 3 (also used by ladderDistribution.test.js).
+const F12 = [
+  [1, 41.2, 39.0], [2, 41.0, 42.6], [3, 40.8, 40.1], [4, 37.5, 38.0], [5, 36.0, 35.5], [6, 35.2, 34.9],
+  [7, 34.0, 30.0], [8, 33.1, 33.0], [9, 31.0, 31.5], [10, 29.4, 28.2], [11, 27.0, 25.4], [12, null, 30.6],
+]
+const sorted = col => F12
+  .map(r => ({ rosterId: r[0], teamName: `T${r[0]}`, value: r[col] }))
+  .sort((a, b) => (a.value === null ? 1 : b.value === null ? -1 : b.value - a.value))
+
 const row = (pos, lastRank, projRank, over = {}) => ({
   pos, slotsLabel: '2 slots + 1 flex',
-  lastMine: 30, lastRank, lastMedian: 32, lastAll: [],
-  projMine: 31, projRank, projMedian: 33, projAll: [],
+  lastMine: 30, lastRank, lastMedian: 32, lastAll: sorted(1),
+  projMine: 31, projRank, projMedian: 33, projAll: sorted(2),
   move: lastRank != null && projRank != null ? projRank - lastRank : null,
   ...over,
 })
+
+const dotsIn = cell => cell.querySelectorAll('[data-testid="ladder-dot"], [data-testid="ladder-dot-mine"]')
 
 describe('LeagueLadders — rank-tone boundaries at teamCount = 12', () => {
   const cases = [
@@ -26,13 +38,13 @@ describe('LeagueLadders — rank-tone boundaries at teamCount = 12', () => {
   for (const { rank, numberClass, rungClass } of cases) {
     it(`rank ${rank} -> number ${numberClass}, rung ${rungClass}`, () => {
       const ladders = [row('QB', 6, rank)]
-      render(<LeagueLadders ladders={ladders} teamCount={12} dataSeason={2025} projSeason={2026} />)
+      render(<LeagueLadders ladders={ladders} teamCount={12} dataSeason={2025} projSeason={2026} myRosterId={3} />)
       const projCell = screen.getByTestId('ladder-proj')
       const rankSpan = projCell.querySelector('[data-testid="ladder-rank"]')
       expect(rankSpan.className).toContain(numberClass)
       if (rank === 5) expect(rankSpan.className).not.toContain('text-dp-up-text')
-      const rung = projCell.querySelector('[data-testid="rung-mine"]')
-      expect(rung.className).toContain(rungClass)
+      const dot = projCell.querySelector('[data-testid="ladder-dot-mine"]')
+      expect(dot.className).toContain(rungClass)
     })
   }
 })
@@ -74,39 +86,83 @@ describe('LeagueLadders — MOVE', () => {
   })
 })
 
-describe('LeagueLadders — rung count follows teamCount', () => {
-  it('teamCount = 10 -> 10 rung wrappers, exactly one rung-mine', () => {
-    render(<LeagueLadders ladders={[row('QB', 3, 5)]} teamCount={10} />)
-    const projCell = screen.getByTestId('ladder-proj')
-    const rungStrip = projCell.querySelector('[data-testid="ladder-rungs"]')
-    expect(rungStrip.children.length).toBe(10)
-    expect(projCell.querySelectorAll('[data-testid="rung-mine"]').length).toBe(1)
+describe('LeagueLadders — distribution strip', () => {
+  it('DL1 your dot sits at your value on the row\'s shared domain', () => {
+    render(<LeagueLadders ladders={[row('QB', 3, 2)]} teamCount={12} myRosterId={3} />)
+    for (const [testId, offset] of [['ladder-last', 15.8], ['ladder-proj', 15.1]]) {
+      const cell = screen.getByTestId(testId)
+      const mine = cell.querySelector('[data-testid="ladder-dot-mine"]')
+      expect(parseFloat(mine.style.left)).toBeCloseTo((100 * offset) / 18, 2)
+      expect(cell.querySelector('[data-testid="ladder-axis-lo"]').textContent).toBe('25')
+      expect(cell.querySelector('[data-testid="ladder-axis-hi"]').textContent).toBe('43')
+    }
   })
 
-  it('rank == null -> zero rung-mine, rank reads —', () => {
-    render(<LeagueLadders ladders={[row('QB', 3, null)]} teamCount={10} />)
-    const projCell = screen.getByTestId('ladder-proj')
-    expect(projCell.querySelectorAll('[data-testid="rung-mine"]').length).toBe(0)
-    expect(projCell.querySelector('[data-testid="ladder-rank"]').textContent).toBe('—')
+  it('DL2 a team without data draws no dot', () => {
+    render(<LeagueLadders ladders={[row('QB', 3, 2)]} teamCount={12} myRosterId={3} />)
+    const last = screen.getByTestId('ladder-last')
+    expect(dotsIn(last).length).toBe(11)
+    expect(last.querySelector('[data-roster-id="12"]')).toBeNull()
+    expect(last.querySelector('[data-testid="ladder-nodata"]').textContent).toBe('1 without data')
+    const proj = screen.getByTestId('ladder-proj')
+    expect(dotsIn(proj).length).toBe(12)
+    expect(proj.querySelector('[data-testid="ladder-nodata"]')).toBeNull()
+  })
+
+  it('DL3 rank label equals buildPositionLadders\' rank', () => {
+    const qbLast = { 1: 41, 2: 41, 4: 40, 7: 40 }
+    const lineups = Array.from({ length: 12 }, (_, i) => {
+      const id = i + 1
+      const side = qb => ({ total: 100 + id, byPosition: { QB: qb, RB: 20 + id, WR: 30 + id, TE: 10 + id }, slots: [{ slot: 'QB' }, { slot: 'SUPER_FLEX' }] })
+      return { rosterId: id, teamName: `T${id}`, last: side(qbLast[id] ?? 30 - id), proj: side(30 - id) }
+    })
+    const ladders = buildPositionLadders(lineups, 7)
+    const qbLadder = ladders.find(l => l.pos === 'QB')
+    render(<LeagueLadders ladders={ladders} teamCount={12} myRosterId={7} />)
+    const last = screen.getByTestId('ladder-row-QB').querySelector('[data-testid="ladder-last"]')
+    const rankText = last.querySelector('[data-testid="ladder-rank"]').textContent
+    expect(rankText).toBe(`${qbLadder.lastRank}rd`)
+    expect(rankText).toBe('3rd')
+    expect(last.querySelector('[data-testid="ladder-dot-mine"]').getAttribute('data-roster-id')).toBe('7')
+  })
+
+  it('DL4 hovering a dot names the team', () => {
+    render(<LeagueLadders ladders={[row('QB', 3, 2)]} teamCount={12} myRosterId={3} />)
+    const dot = screen.getByTestId('ladder-last').querySelector('[data-roster-id="1"]')
+    fireEvent.mouseEnter(dot)
+    expect(screen.getByTestId('ladder-tip').textContent).toBe('T1 · 41.2')
+    fireEvent.mouseLeave(dot)
+    expect(screen.queryByTestId('ladder-tip')).not.toBeInTheDocument()
+  })
+
+  it('DL5 the key is the only prose', () => {
+    render(<LeagueLadders ladders={[row('QB', 3, 2)]} teamCount={12} projSeason={2026} />)
+    expect(screen.getByTestId('ladder-key').textContent).toBe(
+      'Dot = a team · highlighted = you · curve = spread · PPG over games played, higher to the right'
+    )
+    expect(screen.queryByText(/Each ladder has/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/LADDER/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/MOVE is/)).not.toBeInTheDocument()
+  })
+
+  it('DL6 no myRosterId -> no highlighted dot, ranks still shown', () => {
+    render(<LeagueLadders ladders={[row('QB', 3, 2)]} teamCount={12} />)
+    expect(screen.queryAllByTestId('ladder-dot-mine').length).toBe(0)
+    expect(screen.getAllByTestId('ladder-rank').map(e => e.textContent)).toEqual(['3rd', '2nd'])
   })
 })
 
 describe('LeagueLadders — copy', () => {
-  it('teamCount = 12 -> title, meta, caption', () => {
+  it('teamCount = 12 -> title', () => {
     render(<LeagueLadders ladders={[row('QB', 3, 5)]} teamCount={12} projSeason={2026} />)
     expect(screen.getByText('Where you rank, out of twelve')).toBeInTheDocument()
-    expect(screen.getByText(/1ST ← LADDER → 12TH/)).toBeInTheDocument()
-    expect(screen.getByText(
-      'Each ladder has twelve rungs, one per team, best on the left. The tall rung is you. MOVE is how many places the 2026 projection shifts you.'
-    )).toBeInTheDocument()
     expect(screen.queryByText(/season:/)).not.toBeInTheDocument()
     expect(screen.queryByText(/gap/)).not.toBeInTheDocument()
   })
 
-  it('teamCount = 10 -> out of ten / ten rungs', () => {
+  it('teamCount = 10 -> out of ten', () => {
     render(<LeagueLadders ladders={[row('QB', 3, 5)]} teamCount={10} projSeason={2026} />)
     expect(screen.getByText('Where you rank, out of ten')).toBeInTheDocument()
-    expect(screen.getByText(/ten rungs/)).toBeInTheDocument()
   })
 })
 
@@ -121,7 +177,6 @@ describe('LeagueLadders — season labels', () => {
     render(<LeagueLadders ladders={[row('QB', 3, 5)]} teamCount={12} dataSeason={null} projSeason={null} />)
     expect(screen.getByText('— · SCORED')).toBeInTheDocument()
     expect(screen.getByText('— · PROJECTED')).toBeInTheDocument()
-    expect(screen.getByText(/MOVE is how many places the projection shifts you\./)).toBeInTheDocument()
   })
 })
 
@@ -146,7 +201,7 @@ describe('LeagueLadders — empty', () => {
 })
 
 describe('LeagueLadders — in season (T16)', () => {
-  const live = row('RB', 3, 4, { liveMine: 28, liveRank: 2, liveMedian: 27, liveAll: [], liveMove: 2 })
+  const live = row('RB', 3, 4, { liveMine: 28, liveRank: 2, liveMedian: 27, liveAll: sorted(2), liveMove: 2 })
 
   it('first column is the live rank so far, before ROS; MOVE reads liveMove', () => {
     render(<LeagueLadders ladders={[live]} teamCount={12} dataSeason={2025} projSeason={2026} inSeason liveSeason={2026} rosReady />)
@@ -157,7 +212,7 @@ describe('LeagueLadders — in season (T16)', () => {
     expect(screen.getByTestId('ladder-last').querySelector('[data-testid="ladder-rank"]').textContent).toBe('2nd')
     expect(screen.getByTestId('ladder-proj').querySelector('[data-testid="ladder-rank"]').textContent).toBe('4th')
     expect(screen.getByTestId('ladder-move').textContent).toBe('down 2')
-    expect(screen.getByText(/MOVE is how many places the rest-of-season projection moves you from your 2026 rank so far\./)).toBeInTheDocument()
+    expect(dotsIn(screen.getByTestId('ladder-last')).length).toBe(12)
   })
 
   it('rosReady false: the second column keeps PROJECTED', () => {
@@ -170,5 +225,6 @@ describe('LeagueLadders — in season (T16)', () => {
     render(<LeagueLadders ladders={[row('RB', 3, 4)]} teamCount={12} inSeason liveSeason={2026} />)
     expect(screen.getByTestId('ladder-last').querySelector('[data-testid="ladder-rank"]').textContent).toBe('—')
     expect(screen.getByTestId('ladder-move').textContent).toBe('—')
+    expect(dotsIn(screen.getByTestId('ladder-last')).length).toBe(0)
   })
 })

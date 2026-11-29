@@ -445,6 +445,7 @@ describe('Fixture M', () => {
       expect(ladders.querySelector(`[data-testid="ladder-row-${pos}"]`)).not.toBeNull()
     }
     expect(ladders.querySelectorAll('[data-testid^="ladder-row-"]').length).toBe(5)
+    expect(ladders.querySelectorAll('[data-testid="ladder-dot-mine"]').length).toBeGreaterThanOrEqual(1)
   })
 
   // ── P5b — in-season columns (season-phase layout, total-points ranks) ──────────────────────

@@ -1,13 +1,19 @@
 // Portfolio Slice C — "Where you rank, out of twelve". Renders `buildPositionLadders` output
-// (Slice A, src/utils/lineup.js) as a per-position rank ladder. View-layer only; no lineup
-// recomputation here — `lastAll`/`projAll` stay unread (geometry is by rank alone, not by the
-// point gap). This block defines its own rank-tone/rung-fill helpers rather than reusing
-// Portfolio.jsx's `rankClass` (C5) — the design's neutral colour for this block differs from the
-// tiles', and sharing one helper would silently restyle the tiles.
+// (Slice A, src/utils/lineup.js) as a per-position distribution strip: every team's value as a dot on a
+// points axis shared by the row's two columns (`utils/ladderDistribution.js`), your dot and rank toned
+// by `rankTone`/`rungFill`. Ranks come from the ladder props, never from dot order; `null` values draw
+// no dot and are counted in a `n without data` note. View-layer only; no lineup recomputation here.
+// This block defines its own rank-tone/dot-fill helpers rather than reusing Portfolio.jsx's
+// `rankClass` (C5) — the design's neutral colour for this block differs from the tiles', and sharing
+// one helper would silently restyle the tiles.
 //
 // In season (`inSeason`) the first column reads the `live*` fields buildPositionLadders adds when every
-// lineup carries a `live` side (the live season's PPG so far) and MOVE is `liveMove`; out of season it
-// reads `last*` / `move` as before (myteam-m1-live-season.md §3.4).
+// lineup carries a `live` side (the live season's PPG so far: `liveRank`, dots from `liveAll`) and MOVE
+// is `liveMove`; out of season it reads `last*` (`lastAll`) / `move` as before
+// (myteam-m1-live-season.md §3.4).
+
+import { useState } from 'react'
+import { ladderDomain, layoutDots, densityPath } from '../../utils/ladderDistribution'
 
 const COUNT_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
@@ -34,14 +40,17 @@ const rankTone = (r, n) =>
     : r <= third(n) ? 'text-dp-up-text'
     : r > n - third(n) ? 'text-dp-down-text'
     : 'text-dp-text'
-// The rung FILL — one step stronger than the number, per the design.
+// Your dot's FILL — one step stronger than the number, per the design.
 const rungFill = (r, n) =>
   r <= third(n) ? 'bg-dp-up' : r > n - third(n) ? 'bg-dp-down' : 'bg-dp-text-strong'
 
 const GRID = 'grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)_72px] gap-x-3' +
   ' sm:grid-cols-[96px_minmax(0,1fr)_minmax(0,1fr)_96px] sm:gap-x-[22px]'
 
-function RankLadder({ rank, teamCount, cellTestId }) {
+function DistStrip({ rank, teamCount, entries, domain, myRosterId, cellTestId }) {
+  const [hover, setHover] = useState(null)
+  const density = densityPath(entries.map(e => e.value), domain)
+  const nullCount = entries.filter(e => e.value == null).length
   return (
     <div className="flex items-center gap-2 sm:gap-3" data-testid={cellTestId}>
       <span
@@ -50,20 +59,58 @@ function RankLadder({ rank, teamCount, cellTestId }) {
       >
         {rank == null ? '—' : ordinal(rank)}
       </span>
-      <span className="flex gap-[2px] sm:gap-[3px] items-start h-3.5 flex-1 min-w-0" data-testid="ladder-rungs">
-        {Array.from({ length: teamCount }, (_, i) => {
-          const isMine = rank != null && i + 1 === rank
-          return (
-            <span key={i} className={`flex-1 min-w-0 h-3.5 ${isMine ? '' : 'pt-1'}`}>
-              {isMine ? (
-                <span data-testid="rung-mine" className={`block w-full rounded-[2px] h-3.5 ${rungFill(rank, teamCount)}`} />
-              ) : (
-                <span className="block w-full rounded-[2px] h-1.5 bg-dp-border" />
-              )}
-            </span>
-          )
-        })}
-      </span>
+      <div className="flex-1 min-w-0">
+        <div data-testid="ladder-strip" className="relative h-[30px]">
+          <span className="absolute inset-x-0 bottom-0 h-px bg-dp-border-row" />
+          <div className="absolute inset-y-0 inset-x-[5px]">
+            {density != null && (
+              <svg
+                data-testid="ladder-density"
+                viewBox="0 0 100 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-6 w-full"
+              >
+                <path d={density} className="fill-dp-border stroke-dp-border-raised" vectorEffect="non-scaling-stroke" strokeWidth="1" />
+              </svg>
+            )}
+            {layoutDots(entries, domain).map(d => {
+              const isMine = myRosterId != null && d.rosterId === myRosterId
+              return (
+                <span
+                  key={d.rosterId}
+                  style={{ left: `${d.x * 100}%`, bottom: `${1 + d.lane * 9}px` }}
+                  role="img"
+                  aria-label={`${d.teamName ?? '—'} · ${d.value.toFixed(1)}`}
+                  data-roster-id={d.rosterId}
+                  data-testid={isMine ? 'ladder-dot-mine' : 'ladder-dot'}
+                  className={isMine
+                    ? `absolute -translate-x-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-dp-card z-10 ${rank == null ? 'bg-dp-text-strong' : rungFill(rank, teamCount)}`
+                    : 'absolute -translate-x-1/2 w-2 h-2 rounded-full bg-dp-muted-2'}
+                  onMouseEnter={() => setHover(d)}
+                  onMouseLeave={() => setHover(null)}
+                  onClick={() => setHover(h => (h?.rosterId === d.rosterId ? null : d))}
+                />
+              )
+            })}
+            {hover && (
+              <span
+                data-testid="ladder-tip"
+                role="tooltip"
+                className="absolute bottom-full mb-1 whitespace-nowrap pointer-events-none z-20 rounded border border-dp-border-raised bg-dp-card-quiet px-1.5 py-0.5 font-dp-mono text-[10.5px] text-dp-text"
+                style={{ left: `${hover.x * 100}%`, transform: `translateX(-${hover.x * 100}%)` }}
+              >
+                {`${hover.teamName ?? '—'} · ${hover.value.toFixed(1)}`}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex justify-between font-dp-mono text-[9.5px] text-dp-muted-2 h-3 mt-0.5">
+          <span data-testid="ladder-axis-lo">{domain?.lo}</span>
+          {nullCount > 0 ? <span data-testid="ladder-nodata">{nullCount} without data</span> : <span />}
+          <span data-testid="ladder-axis-hi">{domain?.hi}</span>
+        </div>
+      </div>
     </div>
   )
 }
@@ -81,7 +128,7 @@ function MoveCell({ move }) {
 
 export function LeagueLadders({
   ladders = [], teamCount = 0, dataSeason = null, projSeason = null,
-  inSeason = false, liveSeason = null, rosReady = false,
+  inSeason = false, liveSeason = null, rosReady = false, myRosterId = null,
 }) {
   return (
     <div data-testid="league-ladders" className="bg-dp-card border border-dp-border rounded-[12px] px-[18px] pt-3.5 pb-3.5">
@@ -90,11 +137,6 @@ export function LeagueLadders({
           {teamCount === 0 ? 'Where you rank' : `Where you rank, out of ${countWord(teamCount)}`}
         </span>
         <span className="text-[11.5px] text-dp-muted">by points from the starters at each position</span>
-        {teamCount > 0 && (
-          <span className="ml-auto font-dp-mono text-[10px] tracking-[0.06em] text-dp-muted-2">
-            1ST ← LADDER → {ordinal(teamCount).toUpperCase()}
-          </span>
-        )}
       </div>
 
       {ladders.length === 0 ? (
@@ -108,27 +150,30 @@ export function LeagueLadders({
             <span>MOVE</span>
           </div>
 
-          {ladders.map(l => (
-            <div
-              key={l.pos}
-              data-testid={`ladder-row-${l.pos}`}
-              className={`${GRID} items-center py-3 border-t border-dp-border-row`}
-            >
-              <div>
-                <div className="text-sm font-bold text-dp-text">{l.pos}</div>
-                <div className="text-[10.5px] text-dp-muted mt-px">{l.slotsLabel}</div>
+          {ladders.map(l => {
+            const col1 = inSeason ? (l.liveAll ?? []) : (l.lastAll ?? [])
+            const rank1 = inSeason ? (l.liveRank ?? null) : l.lastRank
+            const col2 = l.projAll ?? []
+            const domain = ladderDomain(col1, col2)
+            return (
+              <div
+                key={l.pos}
+                data-testid={`ladder-row-${l.pos}`}
+                className={`${GRID} items-center py-3 border-t border-dp-border-row`}
+              >
+                <div>
+                  <div className="text-sm font-bold text-dp-text">{l.pos}</div>
+                  <div className="text-[10.5px] text-dp-muted mt-px">{l.slotsLabel}</div>
+                </div>
+                <DistStrip rank={rank1} teamCount={teamCount} entries={col1} domain={domain} myRosterId={myRosterId} cellTestId="ladder-last" />
+                <DistStrip rank={l.projRank} teamCount={teamCount} entries={col2} domain={domain} myRosterId={myRosterId} cellTestId="ladder-proj" />
+                <MoveCell move={inSeason ? (l.liveMove ?? null) : l.move} />
               </div>
-              <RankLadder rank={inSeason ? (l.liveRank ?? null) : l.lastRank} teamCount={teamCount} cellTestId="ladder-last" />
-              <RankLadder rank={l.projRank} teamCount={teamCount} cellTestId="ladder-proj" />
-              <MoveCell move={inSeason ? (l.liveMove ?? null) : l.move} />
-            </div>
-          ))}
+            )
+          })}
 
-          <p className="text-[11px] text-dp-muted leading-normal mt-1 pt-2.5 border-t border-dp-border-row [text-wrap:pretty]">
-            Each ladder has {countWord(teamCount)} rungs, one per team, best on the left. The tall rung is you.{' '}
-            {inSeason
-              ? `MOVE is how many places the ${rosReady ? 'rest-of-season projection' : `${projSeason} projection`} moves you from your ${liveSeason} rank so far.`
-              : `MOVE is how many places the ${projSeason == null ? 'projection shifts you' : `${projSeason} projection shifts you`}.`}
+          <p data-testid="ladder-key" className="text-[11px] text-dp-muted leading-normal mt-1 pt-2.5 border-t border-dp-border-row">
+            Dot = a team · highlighted = you · curve = spread · PPG over games played, higher to the right
           </p>
         </>
       )}
