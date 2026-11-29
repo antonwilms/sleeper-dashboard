@@ -272,3 +272,57 @@ added/renamed; size test unaffected).
 - Logos clearly visible on This Week, My Team and Market, never under text; on a phone they are hidden (the team
   abbreviation still shows).
 - My Team: no sentence under the title.
+
+## Fix pass 1
+
+Trigger: Session 2's smoke (`18eb5d1`) — `market-view-selector` still moves: the header row
+(`Market.jsx:517`, `flex items-end justify-between flex-wrap gap-3`) wraps on views whose caption is longer
+(Model at every width; Usage at 1280px), dropping the selector to its own start-aligned line; with `items-end`
+its y also follows the title block's height. Also measured: at 375px Market scrolls sideways (document 479px)
+because the selector's three children (463px) cannot wrap. implementation-reviewer (light) on
+`7ebdf15..18eb5d1`: no flags. Plan gap, not an implementation fault.
+
+**Choice:** the selector never shares a wrap decision with the caption. From `md` up the header row does not wrap:
+the title block takes the remaining width and its caption wraps inside it; the selector is fixed-width and
+top-aligned, so its x (right edge) and y (row top) are the same on every view. Below `md` the selector is the
+first row (above the title) and its own groups may wrap, so it is stable and the page does not scroll sideways.
+
+### Changes — `src/components/market/Market.jsx` only
+
+1. Header row `:517`: `flex items-end justify-between flex-wrap gap-3` →
+   `flex flex-wrap md:flex-nowrap items-start justify-between gap-3`.
+2. Title block `:518` (the bare `<div>` directly inside the header row, holding eyebrow/h1/meta/caption):
+   add `data-testid="market-title-block"` and `className="flex-1 min-w-0"`. Change nothing inside it.
+3. Selector `:557`: `flex items-center gap-4` → `order-first md:order-none shrink-0 flex flex-wrap items-center gap-4`.
+   Keep its three children and the legend comment unchanged.
+4. Add one comment line above the header row: the row does not wrap from md and the selector is top-aligned and
+   fixed-width, so caption length never moves the view buttons (Fix pass 1).
+
+Leave alone: `market-view-controls` row, the moved Window/toggle blocks, FactTable, every other file.
+
+### Test — extend `VS1` in `src/components/market/Market.factViews.test.jsx` (or add `VS2` beside it)
+
+`VS2 the header row cannot wrap from md, the selector is top-aligned, fixed-width and first below md`:
+header row = `getByTestId('market-view-selector').parentElement`; its class tokens include `md:flex-nowrap` and
+`items-start` and do not include `items-end`; `market-title-block` tokens include `flex-1` and `min-w-0`; selector
+tokens include `shrink-0`, `order-first`, `md:order-none`, `flex-wrap`. **Fails if** the header may wrap at desktop
+width again (the measured Model/Usage jump) or the selector can be squeezed/re-aligned. jsdom has no layout, so
+positions are proven in the smoke, not here. Red step: remove `md:flex-nowrap` → red; separately change
+`items-start` back to `items-end` → red. Revert both.
+
+### Checks
+
+Done-definition as before. Smoke: re-run the `market-view-selector` `getBoundingClientRect()` table for all five
+views at 1920, 1440, 1280, 1024 and 900px — x and y must match across views at each width within the ~1.5px
+bold-button drift; then at 375px: selector stable across the five views, `document.documentElement.scrollWidth`
+≤ 375, screenshot. Report the table. If a width still moves, stop and report — do not redesign.
+
+### Fix pass 1 — amendment A (Session 1, after fix-applier stopped on the 375px check)
+
+fix-applier measured desktop stable (900–1920px: y 89 on all views, right edge identical, x drift ≤1.4px bold
+text) but 375px still scrolls sideways (`scrollWidth` 478): `shrink-0` holds the selector at its 463px
+max-content width, so `flex-wrap` never triggers. Amendment: change 3 also adds `max-w-full`
+(`order-first md:order-none shrink-0 max-w-full flex flex-wrap items-center gap-4`), so below `md` the
+selector caps at the row width and its groups wrap (measured live: 328px wide, `scrollWidth` = `clientWidth`).
+VS2 also asserts `max-w-full`; red step: remove `max-w-full` → red, revert. Re-run only the 375px smoke row
+(selector stable across five views, `scrollWidth` ≤ viewport `clientWidth`), then commit as specified.

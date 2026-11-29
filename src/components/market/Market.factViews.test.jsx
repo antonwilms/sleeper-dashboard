@@ -745,4 +745,19 @@ describe('Market view selector (UI polish)', () => {
       }
     }
   })
+
+  it('VS2 the header row cannot wrap from md, the selector is top-aligned, fixed-width and first below md', () => {
+    renderMarket()
+    const sel = screen.getByTestId('market-view-selector')
+    const tokens = (el) => el.className.split(/\s+/)
+    const row = tokens(sel.parentElement)
+    expect(row).toContain('md:flex-nowrap')
+    expect(row).toContain('items-start')
+    expect(row).not.toContain('items-end')
+    const title = tokens(screen.getByTestId('market-title-block'))
+    expect(title).toContain('flex-1')
+    expect(title).toContain('min-w-0')
+    const selTokens = tokens(sel)
+    for (const t of ['shrink-0', 'max-w-full', 'order-first', 'md:order-none', 'flex-wrap']) expect(selTokens).toContain(t)
+  })
 })

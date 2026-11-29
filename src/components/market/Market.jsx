@@ -514,8 +514,10 @@ export function Market({
   return (
     // bg-dp-canvas is required, not decorative — Slice i §1.1.
     <div className="bg-dp-canvas flex flex-col gap-4">
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div>
+      {/* The row does not wrap from md and the selector is top-aligned and fixed-width, so caption length never
+          moves the view buttons (ui-polish-market-logos-summary.md Fix pass 1). */}
+      <div className="flex flex-wrap md:flex-nowrap items-start justify-between gap-3">
+        <div data-testid="market-title-block" className="flex-1 min-w-0">
           <div>
             <PageEyebrow>{`Market / ${VIEW_LABELS[columnSet]} view`}</PageEyebrow>
             <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em] text-dp-text">Market</h1>
@@ -554,7 +556,7 @@ export function Market({
             </p>
           )}
         </div>
-        <div data-testid="market-view-selector" className="flex items-center gap-4">
+        <div data-testid="market-view-selector" className="order-first md:order-none shrink-0 max-w-full flex flex-wrap items-center gap-4">
           {/* The legend sits left of the view selector because DefinitionPopover's panel is absolute w-64 with
               no right anchoring. */}
           <div className="flex flex-col gap-1">
