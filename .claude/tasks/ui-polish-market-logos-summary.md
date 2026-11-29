@@ -345,3 +345,5 @@ VS2 also asserts `max-w-full`; red step: remove `max-w-full` → red, revert. Re
 - `PROVISIONAL(` inventory 53 → 53. Cross-repo index untouched; data-repo backlog: nothing added.
 
 Final outcome: clean.
+
+Signed off by Anton 2026-11-29
