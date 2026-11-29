@@ -11,6 +11,9 @@
 // lineup carries a `live` side (the live season's PPG so far: `liveRank`, dots from `liveAll`) and MOVE
 // is `liveMove`; out of season it reads `last*` (`lastAll`) / `move` as before
 // (myteam-m1-live-season.md §3.4).
+//
+// Each row stacks its two strips on the shared axis (so the same team's two dots line up vertically),
+// label and MOVE beside them from `sm` up, above them on phones.
 
 import { useState } from 'react'
 import { ladderDomain, layoutDots, densityPath } from '../../utils/ladderDistribution'
@@ -44,15 +47,20 @@ const rankTone = (r, n) =>
 const rungFill = (r, n) =>
   r <= third(n) ? 'bg-dp-up' : r > n - third(n) ? 'bg-dp-down' : 'bg-dp-text-strong'
 
-const GRID = 'grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)_72px] gap-x-3' +
-  ' sm:grid-cols-[96px_minmax(0,1fr)_minmax(0,1fr)_96px] sm:gap-x-[22px]'
+const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 sm:grid-cols-[96px_minmax(0,1fr)_96px] sm:gap-x-[22px]'
 
-function DistStrip({ rank, teamCount, entries, domain, myRosterId, cellTestId }) {
+function DistStrip({ tag, rank, teamCount, entries, domain, myRosterId, cellTestId }) {
   const [hover, setHover] = useState(null)
   const density = densityPath(entries.map(e => e.value), domain)
   const nullCount = entries.filter(e => e.value == null).length
   return (
     <div className="flex items-center gap-2 sm:gap-3" data-testid={cellTestId}>
+      <span
+        data-testid="ladder-tag"
+        className="font-dp-mono text-[9.5px] tracking-[0.08em] text-dp-muted-2 w-[44px] sm:w-[52px] shrink-0"
+      >
+        {tag}
+      </span>
       <span
         data-testid="ladder-rank"
         className={`font-dp-mono text-base sm:text-lg font-semibold w-[34px] sm:w-[44px] shrink-0 ${rankTone(rank, teamCount)}`}
@@ -143,11 +151,14 @@ export function LeagueLadders({
         <p className="text-sm text-dp-muted py-6">No league lineups — league rosters or slots not loaded.</p>
       ) : (
         <>
-          <div className={`${GRID} font-dp-mono text-[9.5px] tracking-[0.08em] text-dp-muted-2 mt-3`}>
-            <span></span>
-            <span>{inSeason ? `${liveSeason ?? '—'} · SO FAR` : `${dataSeason ?? '—'} · SCORED`}</span>
-            <span>{inSeason && rosReady ? 'ROS' : `${projSeason ?? '—'} · PROJECTED`}</span>
-            <span>MOVE</span>
+          <div className={`${ROW_GRID} font-dp-mono text-[9.5px] tracking-[0.08em] text-dp-muted-2 mt-3`}>
+            <span className="hidden sm:block"></span>
+            <span className="col-span-2 sm:col-span-1">
+              <span>{inSeason ? `${liveSeason ?? '—'} · SO FAR` : `${dataSeason ?? '—'} · SCORED`}</span>
+              <span aria-hidden="true"> / </span>
+              <span>{inSeason && rosReady ? 'ROS' : `${projSeason ?? '—'} · PROJECTED`}</span>
+            </span>
+            <span className="hidden sm:block">MOVE</span>
           </div>
 
           {ladders.map(l => {
@@ -159,15 +170,19 @@ export function LeagueLadders({
               <div
                 key={l.pos}
                 data-testid={`ladder-row-${l.pos}`}
-                className={`${GRID} items-center py-3 border-t border-dp-border-row`}
+                className={`${ROW_GRID} items-center py-3 border-t border-dp-border-row`}
               >
                 <div>
                   <div className="text-sm font-bold text-dp-text">{l.pos}</div>
                   <div className="text-[10.5px] text-dp-muted mt-px">{l.slotsLabel}</div>
                 </div>
-                <DistStrip rank={rank1} teamCount={teamCount} entries={col1} domain={domain} myRosterId={myRosterId} cellTestId="ladder-last" />
-                <DistStrip rank={l.projRank} teamCount={teamCount} entries={col2} domain={domain} myRosterId={myRosterId} cellTestId="ladder-proj" />
-                <MoveCell move={inSeason ? (l.liveMove ?? null) : l.move} />
+                <div data-testid="ladder-stack" className="flex flex-col gap-1.5 col-span-2 order-last sm:col-span-1 sm:order-none">
+                  <DistStrip tag={inSeason ? 'SO FAR' : 'SCORED'} rank={rank1} teamCount={teamCount} entries={col1} domain={domain} myRosterId={myRosterId} cellTestId="ladder-last" />
+                  <DistStrip tag={inSeason && rosReady ? 'ROS' : 'PROJ'} rank={l.projRank} teamCount={teamCount} entries={col2} domain={domain} myRosterId={myRosterId} cellTestId="ladder-proj" />
+                </div>
+                <div className="justify-self-end sm:justify-self-start">
+                  <MoveCell move={inSeason ? (l.liveMove ?? null) : l.move} />
+                </div>
               </div>
             )
           })}

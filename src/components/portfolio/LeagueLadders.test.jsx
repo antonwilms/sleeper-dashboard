@@ -203,6 +203,23 @@ describe('LeagueLadders — empty', () => {
 describe('LeagueLadders — in season (T16)', () => {
   const live = row('RB', 3, 4, { liveMine: 28, liveRank: 2, liveMedian: 27, liveAll: sorted(2), liveMove: 2 })
 
+  it('FP1a stacks the two lines in one container, tagged', () => {
+    const tags = () => Array.from(screen.getByTestId('ladder-row-RB').querySelectorAll('[data-testid="ladder-tag"]')).map(t => t.textContent)
+    const common = { teamCount: 12, dataSeason: 2025, projSeason: 2026, liveSeason: 2026 }
+    render(<LeagueLadders ladders={[row('QB', 3, 2)]} teamCount={12} />)
+    const stacks = screen.getByTestId('ladder-row-QB').querySelectorAll('[data-testid="ladder-stack"]')
+    expect(stacks.length).toBe(1)
+    expect(Array.from(stacks[0].children).map(c => c.getAttribute('data-testid'))).toEqual(['ladder-last', 'ladder-proj'])
+    expect(stacks[0].className).toContain('flex-col')
+    expect(Array.from(stacks[0].querySelectorAll('[data-testid="ladder-tag"]')).map(t => t.textContent)).toEqual(['SCORED', 'PROJ'])
+    cleanup()
+    render(<LeagueLadders ladders={[live]} {...common} inSeason rosReady />)
+    expect(tags()).toEqual(['SO FAR', 'ROS'])
+    cleanup()
+    render(<LeagueLadders ladders={[live]} {...common} inSeason rosReady={false} />)
+    expect(tags()).toEqual(['SO FAR', 'PROJ'])
+  })
+
   it('first column is the live rank so far, before ROS; MOVE reads liveMove', () => {
     render(<LeagueLadders ladders={[live]} teamCount={12} dataSeason={2025} projSeason={2026} inSeason liveSeason={2026} rosReady />)
     const header = screen.getByTestId('league-ladders').textContent

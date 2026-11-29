@@ -445,7 +445,10 @@ describe('Fixture M', () => {
       expect(ladders.querySelector(`[data-testid="ladder-row-${pos}"]`)).not.toBeNull()
     }
     expect(ladders.querySelectorAll('[data-testid^="ladder-row-"]').length).toBe(5)
-    expect(ladders.querySelectorAll('[data-testid="ladder-dot-mine"]').length).toBeGreaterThanOrEqual(1)
+    expect(ladders.querySelectorAll('[data-testid="ladder-dot-mine"]').length).toBeGreaterThanOrEqual(1)    // FP1: side by side only from 2xl; below that the ladders card is full width.
+    const cls = ladders.parentElement.className
+    expect(cls).toContain('2xl:grid-cols-[minmax(0,1fr)_420px]')
+    expect(cls).not.toContain('lg:grid-cols-')
   })
 
   // ── P5b — in-season columns (season-phase layout, total-points ranks) ──────────────────────
