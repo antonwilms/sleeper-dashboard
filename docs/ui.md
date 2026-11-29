@@ -64,16 +64,14 @@ Standard dynasty views, reached via `/league/:view`:
 ## My Team (`src/components/portfolio/Portfolio.jsx`)
 
 Portfolio Slice B replaced the aggregate-tile screen above with a lineup-first one: a header
-(title, meta line, summary sentence, three lineup tiles), a Starting ten table and a Bench table.
+(title, meta line, three lineup tiles), a Starting ten table and a Bench table.
 Props-only, like Market — no `ProfileDataContext` read. **When `myTeamName` is null** (no roster
 resolves for the user in this league), the whole screen renders a single explanatory empty state.
 
 **Header.** `<h1>My Team</h1>`, then a meta line joining (non-null parts only, ` · `-separated):
 the fantasy team name (`myTeamName`, as `/week`'s meta line shows it — never the Sleeper username), league name, `` `${teamCount}-team ${qbFormat}` `` (`superflex` if `rosterPositions`
 carries `SUPER_FLEX`, else `2QB`/`1QB` by QB-slot count), and a scoring label derived from
-`scoringSettings.rec` (`1`→PPR, `0.5`→half-PPR, `0`→standard, any other finite→`N-PPR`). A summary
-sentence (`data-testid="summary-sentence"`) follows, built from `utils/lineup.js`'s `Lineup` ladder
-entry. In season (`seasonPhase` lead `current-plus-ros`) it is factual — `Your starting ten is scoring N points a week in {liveSeason} so far, Nth of T.`, then the rest-of-season projection and its rank (the season projection when ROS is not shown), then `So far by position: QB 1st, …` from each position ladder's live rank — with no carry or weak-spot clause, and it never falls back to last season (without a live file it states the projection alone). Out of season it reads: last-season PPG + rank, `Our projection:` next-season projected PPG + rank, and — when last season is stated — a factual `Last season by position: QB 2nd, …` line from each position ladder's `lastRank`; there is no carry or weak-spot verdict. Three
+`scoringSettings.rec` (`1`→PPR, `0.5`→half-PPR, `0`→standard, any other finite→`N-PPR`). Three
 tiles sit beside the header: `LINEUP PPG · {dataSeason}`, `PROJECTED · {projSeason}` (with a
 `± on last year` delta when both seasons are present), and `GAMES MISSED · {dataSeason}` (a sum
 over the ten starters with a real games line, plus an inline injury-status clause — e.g.
@@ -577,7 +575,7 @@ Frozen columns: tables with a player column freeze slot + player through `dp/Fro
 `dp/frozen.js` (the lineup, Starting ten and Bench) so the player stays in view when the table scrolls.
 Market freezes its player column alone (`dp/MarketTable` wraps its table in `FrozenScroll`; `FactTable` freezes the first column). A sticky cell is a stacking context, so `FROZEN_POPOVER_LIFT` raises a player cell while an age-caution popover is open inside it (Market, Starting ten, Bench).
 
-Shared player cell: every player cell (This week, Market, My Team including Defences ahead and Weakest slots, team detail, the pop-up compare) is `PlayerCell` in `dp/cells.jsx` — photo 28px below `md` and 40px from `md` up, a position chip (off on This week), the name, then one grey sub-line that starts with the team abbreviation (`KC · 25 · 3yr`) and a team-logo watermark at 0.12 opacity behind the cell. The surface supplies content through three slots: `sub` (sub-line text after the abbreviation), `marker` (nodes after the name, never truncated) and `footer` (lines under the sub-line). The sub-line is `text-dp-text-4`, which keeps 4.5:1 under the watermark. The name truncates with the full name as its `title`; frozen-column callers on a phone pass `photoFromMd` and `PLAYER_CELL_PHONE_CAP` (`dp/frozen.js`).
+Shared player cell: every player cell (This week, Market, My Team including Defences ahead and Weakest slots, team detail, the pop-up compare) is `PlayerCell` in `dp/cells.jsx` — photo 28px below `md` and 40px from `md` up, a position chip (off on This week), the name, then one grey sub-line that starts with the team abbreviation (`KC · 25 · 3yr`) and a team-logo watermark at 0.3 opacity in a right gutter the text column reserves (`md:pr-(--wm-gutter)`, logo width + 4px), hidden below `md`. The surface supplies content through three slots: `sub` (sub-line text after the abbreviation), `marker` (nodes after the name, never truncated) and `footer` (lines under the sub-line). The sub-line is `text-dp-text-4`, which keeps 4.5:1 on the card grounds; no text renders over the logo. The name truncates with the full name as its `title`; frozen-column callers on a phone pass `photoFromMd` and `PLAYER_CELL_PHONE_CAP` (`dp/frozen.js`).
 
 ---
 

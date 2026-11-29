@@ -1,9 +1,10 @@
-// Shared helper for the W2b-2 watermark contrast tests (cells.test.jsx, LineupTable.test.jsx). Not a
-// test file (no `*.test.*` name), so vitest does not collect it. Imports the contrast maths from
-// percentileColour.js and the opacity from cells.jsx; copies no definition.
+// Shared helper for the PlayerCell and This Week text-contrast tests (cells.test.jsx, LineupTable.test.jsx).
+// Not a test file (no `*.test.*` name), so vitest does not collect it. Imports the contrast maths from
+// percentileColour.js; copies no definition. The file name is historical: PlayerCell's watermark sits in a
+// reserved gutter (cells.test.jsx `WG1` guards it), so no text renders over the logo and text is checked
+// against the plain grounds.
 import { readFileSync } from 'node:fs'
 import { hexToRgb, relativeLuminance, contrastRatio } from '../utils/percentileColour'
-import { WATERMARK_OPACITY } from '../components/dp/cells'
 
 export const GROUNDS = ['dp-card', 'dp-card-quiet', 'dp-row-self']
 
@@ -20,15 +21,8 @@ export function textToken(el) {
   return m[1]
 }
 
-// White at WATERMARK_OPACITY composited over `hex` (the worst-case logo pixel for light text).
-function withWatermark(hex) {
-  const g = hexToRgb(hex)
-  const mix = v => Math.round(255 * WATERMARK_OPACITY + v * (1 - WATERMARK_OPACITY))
-  return { r: mix(g.r), g: mix(g.g), b: mix(g.b) }
-}
-
-// Minimum contrast ratio of the element's text colour over the three grounds under a white watermark pixel.
-export function minWatermarkContrast(el, cssText = readFileSync('src/index.css', 'utf8')) {
+// Minimum contrast ratio of the element's text colour over the three grounds.
+export function minGroundContrast(el, cssText = readFileSync('src/index.css', 'utf8')) {
   const text = relativeLuminance(hexToRgb(cssToken(textToken(el), cssText)))
-  return Math.min(...GROUNDS.map(g => contrastRatio(text, relativeLuminance(withWatermark(cssToken(g, cssText))))))
+  return Math.min(...GROUNDS.map(g => contrastRatio(text, relativeLuminance(hexToRgb(cssToken(g, cssText))))))
 }

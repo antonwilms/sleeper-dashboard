@@ -48,7 +48,7 @@ import { TH_CLASS, DIVIDER } from './tableClasses'
 import { injuryShort, OUT_STATUSES } from '../../utils/injuryStatus'
 
 // My Team (src/components/portfolio/Portfolio.jsx) — Portfolio Slice B. The /portfolio screen:
-// header (title, meta line, summary sentence, three lineup tiles), Starting ten (this league's
+// header (title, meta line, three lineup tiles), Starting ten (this league's
 // best-scoring lineup by projected points) and Bench (everyone else, plus draft-pick holdings).
 // View-layer only — nothing here feeds `playerRows`, projections or the dynasty score.
 //
@@ -58,9 +58,8 @@ import { injuryShort, OUT_STATUSES } from '../../utils/injuryStatus'
 //
 // In season (myteam-m1-live-season.md) usage reads the live season through Market's games-played share
 // (portfolioUsage.js), offences read the live season's teamcontext/gamelogs (dataSeason as the captioned
-// fallback), and the header sentence is factual (so far, then ROS) — no projection-only verdict. Out of season
-// the header sentence is last season, our projection, then last season's per-position ranks, and SHARE/SNAP read
-// the same games-played share (portfolioUsage.js, prior line only). In season
+// fallback). Out of season SHARE/SNAP read the same games-played share (portfolioUsage.js, prior line only).
+// In season
 // (from week 1) a Defences ahead card follows the offences table: this week's opponent per starting-ten
 // player and the rest of the REG schedule (myteam-m2b-defences-ahead.md). In season the Starting ten and
 // Bench carry /week's weekly score strip (M3); Defences ahead and Weakest slots use the shared PlayerCell.
@@ -706,83 +705,6 @@ export function Portfolio({
 
   const f1 = v => v.toFixed(1)
 
-  const summarySentence = useMemo(() => {
-    const L = ladderBy.Lineup
-    if (!L) return null
-
-    if (inSeasonLayout) {
-      // In season the sentence is factual: so far, then ROS, then the per-position so-far ranks. No
-      // projection-only carry/weak-spot verdict, and never last season (myteam-m1-live-season.md §2).
-      const hasSoFar = L.liveMine != null && L.liveRank != null
-      const hasProj = L.projMine != null && L.projRank != null
-      if (!hasSoFar && !hasProj) return null
-      const parts = []
-      if (hasSoFar) {
-        parts.push('Your starting ten is scoring ')
-        parts.push(<span key="liveMine" className="font-dp-mono font-semibold text-dp-text">{f1(L.liveMine)}</span>)
-        parts.push(` points a week in ${phaseLiveSeason} so far, ${ordinal(L.liveRank)} of ${teamCount}.`)
-      }
-      if (hasProj) {
-        const projSpan = <span key="projMine" className="font-dp-mono font-semibold text-dp-up-text">{f1(L.projMine)}</span>
-        if (rosTileReady) {
-          parts.push(hasSoFar ? ' Rest-of-season projection ' : "Your starting ten's rest-of-season projection is ")
-          parts.push(projSpan)
-          parts.push(hasSoFar ? `, ${ordinal(L.projRank)}.` : `, ${ordinal(L.projRank)} of ${teamCount}.`)
-        } else {
-          parts.push(hasSoFar ? ' Season projection ' : "Your starting ten's season projection is ")
-          parts.push(projSpan)
-          parts.push(hasSoFar ? ` for ${projSeason}, ${ordinal(L.projRank)}.` : ` for ${projSeason}, ${ordinal(L.projRank)} of ${teamCount}.`)
-        }
-      }
-      const posGroups = ['QB', 'RB', 'WR', 'TE'].filter(g => ladderBy[g]?.liveRank != null)
-      const byPos = posGroups.length > 0
-        ? ` So far by position: ${posGroups.map(g => `${g} ${ordinal(ladderBy[g].liveRank)}`).join(', ')}.`
-        : null
-      return (
-        <>
-          {parts}
-          {byPos}
-        </>
-      )
-    }
-
-    const s1Ready = L.lastMine != null && L.lastRank != null
-    const s2Ready = L.projMine != null && L.projRank != null
-    if (!s1Ready && !s2Ready) return null
-
-    // Every literal text fragment below is a plain JS string, never bare JSX text — JSX collapses
-    // and trims whitespace around line breaks, which would silently eat the spaces this sentence
-    // depends on for an exact-text assertion.
-    const parts = []
-    if (s1Ready) {
-      parts.push('Your starting ten scored ')
-      parts.push(<span key="lastMine" className="font-dp-mono font-semibold text-dp-text">{f1(L.lastMine)}</span>)
-      parts.push(` points a week last season, ${ordinal(L.lastRank)} of ${teamCount}.`)
-    }
-    if (s2Ready) {
-      parts.push(s1Ready ? ' ' : '')
-      parts.push(s1Ready ? 'Our projection: ' : 'Our projection for your starting ten is ')
-      parts.push(<span key="projMine" className="font-dp-mono font-semibold text-dp-up-text">{f1(L.projMine)}</span>)
-      parts.push(s1Ready
-        ? ` for ${projSeason}, ${ordinal(L.projRank)}.`
-        : ` for ${projSeason}, ${ordinal(L.projRank)} of ${teamCount}.`)
-    }
-
-    // Out of season the sentence stays factual: last season, our projection, then last season's per-position
-    // ranks (only with s1, which states last season). No carry/weak-spot verdict.
-    const lastGroups = ['QB', 'RB', 'WR', 'TE'].filter(g => ladderBy[g]?.lastRank != null)
-    const byPosLast = s1Ready && lastGroups.length > 0
-      ? ` Last season by position: ${lastGroups.map(g => `${g} ${ordinal(ladderBy[g].lastRank)}`).join(', ')}.`
-      : null
-
-    return (
-      <>
-        {parts}
-        {byPosLast}
-      </>
-    )
-  }, [ladderBy, teamCount, projSeason, inSeasonLayout, phaseLiveSeason, rosTileReady])
-
   const thirdForTiles = Math.ceil(teamCount / 3)
   const rankClass = r => (r <= thirdForTiles ? 'text-dp-up-text' : r > teamCount - thirdForTiles ? 'text-dp-down-text' : 'text-dp-text-5')
 
@@ -1006,14 +928,6 @@ export function Portfolio({
             <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em] text-dp-text">My Team</h1>
           </div>
           <p className="text-[13px] text-dp-muted mt-1">{metaParts.join(' · ')}</p>
-          {summarySentence && (
-            <p
-              data-testid="summary-sentence"
-              className="text-[15px] text-dp-text-3 leading-normal max-w-[760px] mt-2"
-            >
-              {summarySentence}
-            </p>
-          )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 xl:shrink-0">
           {(() => {

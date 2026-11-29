@@ -4,9 +4,10 @@
 // worth naming — it is the delta *div* extracted verbatim from Market's inline Value/NEXT column
 // markup, now a named component instead of inline JSX; the rendered output is unchanged).
 // PlayerCell is the one shared player cell (W2b-2, .claude/tasks/week-w2b-2-shared-player-cell.md):
-// 28/40px photo, abbr-first sub-line, a team-logo watermark behind the cell, and the content slots
-// `marker` (after the name), `depth` (the depth label, after the abbr), `sub` (sub-line content) and
-// `footer` (lines under the sub-line); the name truncates with the full name as its title (My Team M3).
+// 28/40px photo, abbr-first sub-line, a team-logo watermark in a reserved right gutter (hidden below md),
+// and the content slots `marker` (after the name), `depth` (the depth label, after the abbr), `sub`
+// (sub-line content) and `footer` (lines under the sub-line); the name truncates with the full name as its
+// title (My Team M3).
 
 import { PlayerHeadshot, TeamLogo } from './SleeperImages'
 import { teamLogoUrl } from '../../utils/sleeperImages'
@@ -57,8 +58,9 @@ export function SortTh({ label, col, sortKey, sortAsc, onSort, tooltip, align = 
   )
 }
 
-export const WATERMARK_OPACITY = 0.12
-export const WATERMARK_OPACITY_CLASS = 'opacity-[0.12]' // literal — Tailwind must see it
+export const WATERMARK_OPACITY = 0.3
+export const WATERMARK_OPACITY_CLASS = 'opacity-[0.3]' // literal — Tailwind must see it
+export const WATERMARK_INSET = 4 // px — right-1
 
 function defaultSub(row) {
   const parts = []
@@ -72,13 +74,14 @@ export function PlayerCell({
 }) {
   const abbr = row.nfl_team && row.nfl_team !== 'FA' ? row.nfl_team : 'FA'
   const subContent = sub !== undefined ? sub : defaultSub(row)
+  const hasWatermark = teamLogoUrl(row.nfl_team) != null
   return (
     <div data-testid="player-cell" className={`relative flex items-center gap-2.5 min-w-0 ${className}`}>
-      {teamLogoUrl(row.nfl_team) != null && (
+      {hasWatermark && (
         <span
           data-testid="team-watermark"
           aria-hidden="true"
-          className={`absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none select-none ${WATERMARK_OPACITY_CLASS}`}
+          className={`hidden md:block absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none select-none ${WATERMARK_OPACITY_CLASS}`}
         >
           <TeamLogo team={row.nfl_team} size={watermarkSize} />
         </span>
@@ -91,7 +94,11 @@ export function PlayerCell({
           {row.position}
         </span>
       )}
-      <div className="relative min-w-0 flex-1">
+      <div
+        data-testid="player-cell-text"
+        className={`relative min-w-0 flex-1${hasWatermark ? ' md:pr-(--wm-gutter)' : ''}`}
+        style={hasWatermark ? { '--wm-gutter': `${watermarkSize + WATERMARK_INSET}px` } : undefined}
+      >
         {/* The marker's popover must not sit inside the truncating (overflow-hidden) name span. */}
         <div data-testid="player-cell-name" className="text-[13px] font-semibold text-dp-text flex items-center min-w-0 whitespace-nowrap">
           <span className="truncate" title={row.full_name ?? undefined}>{row.full_name}</span>

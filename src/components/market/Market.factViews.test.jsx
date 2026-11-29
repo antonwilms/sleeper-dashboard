@@ -719,3 +719,30 @@ describe('Market shared player cell + frozen player column (W2b-2)', () => {
     expect(td.className).toContain('has-[[role=dialog]]:z-[3]')
   })
 })
+
+describe('Market view selector (UI polish)', () => {
+  it('VS1 the view selector holds the same three children at the same index on Overview, Stats and Model; per-view controls render outside it', () => {
+    renderMarket()
+    let index = null
+    for (const name of ['Overview', 'Stats', 'Model']) {
+      fireEvent.click(within(screen.getByTestId('market-view-selector')).getByRole('button', { name }))
+      const sel = screen.getByTestId('market-view-selector')
+      expect(sel.children, name).toHaveLength(3)
+      expect(sel.children[0]).toContainElement(screen.getByTestId('market-legend'))
+      expect(sel.children[1]).toContainElement(within(sel).getByRole('button', { name: 'Overview' }))
+      expect(sel.children[2]).toContainElement(within(sel).getByRole('button', { name: 'Model' }))
+      expect(within(sel).queryByRole('combobox', { name: 'Window' })).toBeNull()
+      expect(within(sel).queryByRole('button', { name: 'Per game' })).toBeNull()
+      const at = [...sel.parentElement.children].indexOf(sel)
+      index ??= at
+      expect(at, name).toBe(index)
+      if (name === 'Overview') {
+        expect(screen.getByTestId('market-view-controls')).toContainElement(screen.getByRole('combobox', { name: 'Window' }))
+      } else if (name === 'Stats') {
+        expect(screen.getByTestId('market-view-controls')).toContainElement(screen.getByRole('button', { name: 'Per game' }))
+      } else {
+        expect(screen.queryByTestId('market-view-controls')).toBeNull()
+      }
+    }
+  })
+})

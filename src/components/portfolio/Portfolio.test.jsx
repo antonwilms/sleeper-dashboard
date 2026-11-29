@@ -423,7 +423,6 @@ describe('Fixture M', () => {
     render(<Portfolio {...commonProps} careerStats={null} playerMap={null} seasonProjections={null} />)
     expect(screen.getByTestId('tile-lineup-last-value').textContent).toBe('—')
     expect(screen.getByTestId('tile-lineup-proj-value').textContent).toBe('—')
-    expect(screen.queryByTestId('summary-sentence')).not.toBeInTheDocument()
   })
 
   it('9. ownership — Other Team players never appear', () => {
@@ -783,7 +782,7 @@ describe('Fixture M', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Fixture S (summary sentence + ladder tiles)
+// Fixture S (header + ladder tiles)
 // ---------------------------------------------------------------------------
 describe('Fixture S', () => {
   const W17 = [...Array(17).fill('P'), 'X']
@@ -822,20 +821,6 @@ describe('Fixture S', () => {
     return { playerMap, playerRows, seasonProjections, careerStats, rosterTeams }
   }
 
-  it('11. summary sentence — carry + drag (top-half form)', () => {
-    const { playerMap, playerRows, seasonProjections, careerStats, rosterTeams } = buildFixtureS()
-    render(
-      <Portfolio
-        playerRows={playerRows} rosterTeams={rosterTeams} seasonProjections={seasonProjections}
-        myTeamName="My Team" careerStats={careerStats} playerMap={playerMap} rosterPositions={ROSTER_POSITIONS}
-      />
-    )
-    expect(screen.getByTestId('summary-sentence').textContent).toBe(
-      'Your starting ten scored 49.0 points a week last season, 2nd of 4. Our projection: 56.0 for 2026, 3rd. ' +
-      'Last season by position: QB 2nd, RB 3rd, WR 2nd, TE 3rd.'
-    )
-  })
-
   it('12. tile text', () => {
     const { playerMap, playerRows, seasonProjections, careerStats, rosterTeams } = buildFixtureS()
     render(
@@ -854,30 +839,25 @@ describe('Fixture S', () => {
     expect(proj.textContent).toContain('league median 56.5 · +7.0 on last year')
   })
 
-  it('13. no verdict clause, even where one position is clearly weakest', () => {
-    const { playerMap, playerRows, seasonProjections, careerStats, rosterTeams } = buildFixtureS(17)
+  it('SS1 the header renders no summary sentence, in or out of season', () => {
+    const check = () => {
+      expect(screen.queryByTestId('summary-sentence')).toBeNull()
+      const block = screen.getByRole('heading', { name: 'My Team' }).closest('.flex-1.min-w-0')
+      expect(block).not.toBeNull()
+      expect(block.textContent).not.toContain('Your starting ten')
+      expect(block.textContent).not.toContain('Our projection')
+    }
+    const { playerMap, playerRows, seasonProjections, careerStats, rosterTeams } = buildFixtureS()
     render(
       <Portfolio
         playerRows={playerRows} rosterTeams={rosterTeams} seasonProjections={seasonProjections}
         myTeamName="My Team" careerStats={careerStats} playerMap={playerMap} rosterPositions={ROSTER_POSITIONS}
       />
     )
-    const text = screen.getByTestId('summary-sentence').textContent
-    expect(text).toMatch(/Our projection: 59\.0 for 2026, 2nd\. Last season by position: (QB|RB|WR|TE) \d+(st|nd|rd|th)(, (QB|RB|WR|TE) \d+(st|nd|rd|th))*\.$/)
-    for (const phrase of ['carr', 'weak spot', 'keep it out']) expect(text).not.toContain(phrase)
-  })
-
-  it('F2-T3 no last-season line: the sentence is the labelled projection alone, with no by-position line', () => {
-    const { playerMap, playerRows, seasonProjections, rosterTeams } = buildFixtureS()
-    render(
-      <Portfolio
-        playerRows={playerRows} rosterTeams={rosterTeams} seasonProjections={seasonProjections}
-        myTeamName="My Team" careerStats={{ 2025: {} }} playerMap={playerMap} rosterPositions={ROSTER_POSITIONS}
-      />
-    )
-    const text = screen.getByTestId('summary-sentence').textContent
-    expect(text).toMatch(/^Our projection for your starting ten is \d+\.\d for 2026, \d+(st|nd|rd|th) of 4\.$/)
-    expect(text).not.toContain('Last season by position')
+    check()
+    cleanup()
+    renderS()
+    check()
   })
 
   it('14. header meta leads with the fantasy team name, never a Sleeper username', () => {
@@ -1021,24 +1001,6 @@ describe('Fixture S', () => {
     expect(proj.textContent).toContain('PROJECTED · 2026')
     expect(proj.textContent).toContain('league median 56.5 · +7.0 on last year')
     expect(screen.getByTestId('tile-games-missed').textContent).toContain('GAMES MISSED · 2025')
-  })
-
-  it('T8 in season the sentence is factual: so far, ROS, a per-position line, no verdict', () => {
-    renderS()
-    const text = screen.getByTestId('summary-sentence').textContent
-    expect(text).toBe(
-      'Your starting ten is scoring 60.0 points a week in 2026 so far, 1st of 4. Rest-of-season projection 56.0, 3rd. ' +
-      'So far by position: QB 1st, RB 2nd, WR 1st, TE 3rd.'
-    )
-    for (const banned of ['carr', 'weak spot', 'keep it out', 'last season']) expect(text).not.toContain(banned)
-  })
-
-  it('T9 without the live file the sentence never falls back to last season', () => {
-    renderS(() => ({ liveSeasonTotals: null }))
-    const text = screen.getByTestId('summary-sentence').textContent
-    expect(text).toBe("Your starting ten's season projection is 56.0 for 2026, 3rd of 4.")
-    expect(text).not.toContain('last season')
-    expect(text).not.toContain('So far by position')
   })
 
   it('T17 the ladders read the live ranks in season', () => {

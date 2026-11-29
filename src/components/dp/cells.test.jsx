@@ -3,9 +3,9 @@ import { describe, it, expect, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { readFileSync } from 'node:fs'
 import { render, cleanup, fireEvent, within } from '@testing-library/react'
-import { CareerBars, PlayerCell, ClickableRow, StatusChip, SortTh, WATERMARK_OPACITY, WATERMARK_OPACITY_CLASS } from './cells'
+import { CareerBars, PlayerCell, ClickableRow, StatusChip, SortTh, WATERMARK_OPACITY, WATERMARK_OPACITY_CLASS, WATERMARK_INSET } from './cells'
 import { SLEEPER_LOGO_TEAMS } from '../../utils/sleeperImages'
-import { minWatermarkContrast } from '../../__tests__/watermarkContrast'
+import { minGroundContrast } from '../../__tests__/watermarkContrast'
 import { DEPTH_LABEL_TITLE } from '../../utils/depthLabel'
 
 expect.extend(jestDomMatchers)
@@ -147,12 +147,36 @@ describe('PlayerCell (W2b-2)', () => {
     expect(kc.getByTestId('player-cell-team').textContent).toBe('KC')
   })
 
-  it('T4 name and sub-line text keep >= 4.5:1 under a white watermark pixel on every ground; opacity pinned', () => {
+  it('T4 name and sub-line text keep >= 4.5:1 on every ground; opacity pinned', () => {
     const { getByTestId } = render(<PlayerCell row={row()} />)
-    expect(minWatermarkContrast(getByTestId('player-cell-name'))).toBeGreaterThanOrEqual(4.5)
-    expect(minWatermarkContrast(getByTestId('player-cell-sub'))).toBeGreaterThanOrEqual(4.5)
+    expect(minGroundContrast(getByTestId('player-cell-name'))).toBeGreaterThanOrEqual(4.5)
+    expect(minGroundContrast(getByTestId('player-cell-sub'))).toBeGreaterThanOrEqual(4.5)
     expect(WATERMARK_OPACITY_CLASS).toBe(`opacity-[${WATERMARK_OPACITY}]`)
     expect(getByTestId('team-watermark').className).toContain(WATERMARK_OPACITY_CLASS)
+  })
+
+  it('WG1 the text column reserves a right gutter at least as wide as the watermark logo plus its inset, from md up', () => {
+    for (const watermarkSize of [undefined, 64]) {
+      const r = render(<PlayerCell row={row()} watermarkSize={watermarkSize} footer={<div data-testid="ft">F</div>} />)
+      const logoW = Number(within(r.getByTestId('team-watermark')).getByTestId('team-logo').getAttribute('width'))
+      const text = r.getByTestId('player-cell-text')
+      expect(parseFloat(text.style.getPropertyValue('--wm-gutter'))).toBeGreaterThanOrEqual(logoW + WATERMARK_INSET)
+      expect(text.className.split(/\s+/)).toContain('md:pr-(--wm-gutter)')
+      for (const id of ['player-cell-name', 'player-cell-sub', 'ft']) expect(text).toContainElement(r.getByTestId(id))
+      r.unmount()
+    }
+  })
+
+  it('WG2 no watermark, no gutter; the watermark is hidden below md', () => {
+    let r = render(<PlayerCell row={row({ nfl_team: 'FA' })} />)
+    const text = r.getByTestId('player-cell-text')
+    expect(text.className.split(/\s+/)).not.toContain('md:pr-(--wm-gutter)')
+    expect(text.style.getPropertyValue('--wm-gutter')).toBe('')
+    r.unmount()
+    r = render(<PlayerCell row={row()} />)
+    const cls = r.getByTestId('team-watermark').className.split(/\s+/)
+    expect(cls).toContain('hidden')
+    expect(cls).toContain('md:block')
   })
 
   it('T5 the marker sits on the name line, outside the truncating span', () => {

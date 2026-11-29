@@ -554,38 +554,9 @@ export function Market({
             </p>
           )}
         </div>
-        <div className="flex items-center gap-4">
-          {isFactView && windows.length > 0 && (
-            <label className="flex items-center gap-1.5 text-xs text-dp-muted">
-              Window
-              <select
-                aria-label="Window"
-                value={activeWindow.id}
-                onChange={e => setWindowId(e.target.value)}
-                className="bg-dp-card border border-dp-border rounded-lg h-8 px-2.5 text-[12.5px] text-dp-text-2"
-              >
-                {windows.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}
-              </select>
-            </label>
-          )}
-          {columnSet === 'stats' && (
-            <div className="flex items-center gap-0.5 bg-dp-card border border-dp-border rounded-[9px] p-[3px]">
-              {[['totals', 'Totals'], ['perGame', 'Per game']].map(([mode, label]) => (
-                <button
-                  key={mode}
-                  aria-pressed={statsMode === mode}
-                  onClick={() => setStatsMode(mode)}
-                  className={`px-3.5 h-8 rounded-md text-[12.5px] transition-colors ${
-                    statsMode === mode ? 'bg-dp-chip text-dp-text font-semibold shadow-[inset_0_0_0_1px_var(--color-dp-border-raised)]' : 'text-dp-text-3 hover:text-dp-text'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          {/* Column legend — left of the view selector: DefinitionPopover's panel is absolute w-64 with no
-              right anchoring, so it must open over the selectors, not off the right edge. */}
+        <div data-testid="market-view-selector" className="flex items-center gap-4">
+          {/* The legend sits left of the view selector because DefinitionPopover's panel is absolute w-64 with
+              no right anchoring. */}
           <div className="flex flex-col gap-1">
             <span aria-hidden="true" className="font-dp-mono text-[10px] tracking-[0.08em] font-medium uppercase text-dp-muted px-1 invisible">
               LEGEND
@@ -639,6 +610,42 @@ export function Market({
           ))}
         </div>
       </div>
+
+      {/* Per-view controls render outside the header row so the view buttons never move
+          (ui-polish-market-logos-summary.md §1). */}
+      {isFactView && (windows.length > 0 || columnSet === 'stats') && (
+        <div data-testid="market-view-controls" className="flex items-center justify-end flex-wrap gap-4">
+          {isFactView && windows.length > 0 && (
+            <label className="flex items-center gap-1.5 text-xs text-dp-muted">
+              Window
+              <select
+                aria-label="Window"
+                value={activeWindow.id}
+                onChange={e => setWindowId(e.target.value)}
+                className="bg-dp-card border border-dp-border rounded-lg h-8 px-2.5 text-[12.5px] text-dp-text-2"
+              >
+                {windows.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}
+              </select>
+            </label>
+          )}
+          {columnSet === 'stats' && (
+            <div className="flex items-center gap-0.5 bg-dp-card border border-dp-border rounded-[9px] p-[3px]">
+              {[['totals', 'Totals'], ['perGame', 'Per game']].map(([mode, label]) => (
+                <button
+                  key={mode}
+                  aria-pressed={statsMode === mode}
+                  onClick={() => setStatsMode(mode)}
+                  className={`px-3.5 h-8 rounded-md text-[12.5px] transition-colors ${
+                    statsMode === mode ? 'bg-dp-chip text-dp-text font-semibold shadow-[inset_0_0_0_1px_var(--color-dp-border-raised)]' : 'text-dp-text-3 hover:text-dp-text'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <FactTable
         view={columnSet} posFilter={posFilter} onPosFilter={handlePosFilter} loaded={loaded}

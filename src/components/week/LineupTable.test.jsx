@@ -4,7 +4,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, cleanup, fireEvent, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { minWatermarkContrast } from '../../__tests__/watermarkContrast'
+import { minGroundContrast } from '../../__tests__/watermarkContrast'
 import { LineupTable, LINEUP_WATERMARK_SIZE } from './LineupTable'
 import { DEPTH_LABEL_TITLE } from '../../utils/depthLabel'
 import { GLOSSARY } from '../../utils/metricGlossary'
@@ -305,18 +305,18 @@ describe('LineupTable — rank line and BACKUP chip', () => {
     expect(lines.querySelectorAll('[title]').length).toBe(0)
   })
 
-  it('T4c rank pairs clear 4.5:1 over the watermark', () => {
+  it('T4c rank pairs clear 4.5:1 on the ground', () => {
     const r = row({ position: 'WR', team: 'KC', ranks: FULL_RANKS })
     const { container } = render(<LineupTable starters={[r]} bench={[]} lastSeason={2025} thisSeason={2026} />)
     const pairs = container.querySelectorAll('[data-testid="rank-lines"] [data-testid="rank-pair"]')
     expect(pairs.length).toBe(3)
     for (const pair of pairs) {
       expect(pair.children.length).toBe(2)
-      for (const span of pair.children) expect(minWatermarkContrast(span), span.textContent).toBeGreaterThanOrEqual(4.5)
+      for (const span of pair.children) expect(minGroundContrast(span), span.textContent).toBeGreaterThanOrEqual(4.5)
     }
     // The rank-line divs carry no colour class and inherit the wrapper's, so the wrapper is checked too.
     const wrapper = container.querySelector('[data-testid="rank-lines"]')
-    expect(minWatermarkContrast(wrapper)).toBeGreaterThanOrEqual(4.5)
+    expect(minGroundContrast(wrapper)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('LT-2 omits a missing segment; ranks null renders the bare position', () => {
@@ -755,7 +755,7 @@ describe('LineupTable — shared player cell (W2b-2)', () => {
     expect(abbr.className).not.toMatch(/\bhidden\b/)
   })
 
-  it('T4b every text node over the watermark clears 4.5:1 (BACKUP chip, start/sit line, Questionable chip)', () => {
+  it('T4b every text node on the ground clears 4.5:1 (BACKUP chip, start/sit line, Questionable chip)', () => {
     const r = row({ slot: 'FLEX', player_id: 's', position: 'WR', points: 8.7, injuryStatus: 'Questionable', backup: true, depth: { position: 'WR', order: 2 } })
     const flag = {
       slotIndex: 0, slot: 'FLEX', kind: 'higher', cause: null, status: null, starterProj: 8.7, starterOurs: 7.8,
@@ -763,7 +763,7 @@ describe('LineupTable — shared player cell (W2b-2)', () => {
     }
     const { getByTestId } = render(<LineupTable starters={[r]} bench={[]} startSit={{ flags: [flag] }} />)
     for (const id of ['backup-flag', 'startsit-flag', 'status-flag']) {
-      expect(minWatermarkContrast(getByTestId(id)), id).toBeGreaterThanOrEqual(4.5)
+      expect(minGroundContrast(getByTestId(id)), id).toBeGreaterThanOrEqual(4.5)
     }
   })
 })
