@@ -413,3 +413,5 @@ Session 1, 2026-11-29.
 - Deviations: DL3 builds its expected `3rd` from `lastRank` (`ordinal` is not exported); null-rank coverage for
   the second column went with the deleted rung-count block (first column covered in season). Accepted.
 - No `PROVISIONAL(` tags added; no cross-repo index entry touched; no data-repo backlog lines.
+
+Signed off by Anton 2026-11-29
