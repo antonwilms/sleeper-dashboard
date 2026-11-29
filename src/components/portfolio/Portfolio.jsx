@@ -242,7 +242,10 @@ function UsageStackCell({ main, pct = null, sub = null, subSeason = null }) {
   return (
     <div>
       <div>
-        {main == null ? <span className="text-dp-muted">—</span> : (
+        {main == null
+          // PROVISIONAL(no-data): in-season SHARE/SNAP main value absent · App's live weekly rows not yet a complete load of the live season (or no share for this position) · loadDefenceWeeklyRows resolving complete for the live season
+          ? <span className="text-dp-muted">—</span>
+          : (
           // PROVISIONAL(no-data): uncoloured usage share · pool below USAGE_POOL_MIN_PLAYERS or row below USAGE_POOL_MIN_WEEKS (usagePercentiles.js) · more completed weeks
           <span
             data-testid="usage-share"

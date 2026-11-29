@@ -85,12 +85,11 @@ In-season (`seasonPhase` lead `current-plus-ros`) the tiles read `LINEUP PPG · 
 `empty` across every column. Columns: `PLAYER`, a stacked last-vs-projected PPG bar pair, `Δ`,
 `POS RANK` (the rank by total league-scored points with the per-game rank beside it,
 `utils/weeklyRanks.js`'s `rankDual` over `careerStats[dataSeason]`; the per-game rank has a 3-game floor,
-lower until someone at the position has played 3 — the `/week` rank basis), a per-week games strip (`utils/availabilityGrid.js`,
-`'B'` and `'X'` both drawn as a dashed "bye or no game" cell), `SHARE` and `SNAP`
-(`utils/outlookUsage.js`'s `buildUsageHistory`, the same call the
-player-detail pop-up makes, over a locally-built `perSeasonTeamShares` — never the
-projection-pipeline `historicalShares` series, so this screen can't disagree with the pop-up opened
-from the same row), `GAME SCRIPT` (`utils/gameScript.js`'s `describeGameScript`/`gameScriptFit` descriptor for the row's
+lower until someone at the position has played 3 — the `/week` rank basis), a per-week games strip (`utils/availabilityGrid.js`'s codes drawn in the shared
+`dp/WeekSlot` marks: a played week is a uniform bar above the baseline, `'D'` a red × below it, `'B'` a hollow
+circle below it, `'X'` a dashed baseline — 'bye or no game recorded'), `SHARE` and `SNAP` (the `{dataSeason}`
+games-played share from `utils/portfolioUsage.js`'s `buildInSeasonUsage` `prior` side, Market's
+`buildWindowStats` — the same basis as the pop-up's share rows; `SNAP` `—` for a quarterback), `GAME SCRIPT` (`utils/gameScript.js`'s `describeGameScript`/`gameScriptFit` descriptor for the row's
 team, position-coloured; renders `—` for a free agent, a team with no metrics, or an absent
 teamContext), `ROLE` (raw `playerMap[id].depth_chart_position`+`depth_chart_order`,
 display-only), `STATUS` (raw `playerMap[id].injury_status`, display-only — the ephemeral-inputs
@@ -105,15 +104,18 @@ cells read `—` with a note.
 *In-season usage.* `GAMES` becomes `{liveSeason} WEEKS`: `dp/WeeklyStrip` over `weeklySeasonGrid.js`'s
 `buildStripsFromWeeklyResult` (App's live weekly loader result, /week's own cells), coloured from App's
 `starterPercentiles` (`percentileBasis`), with the `{dataSeason}` played/total in grey beneath; it renders `—`
-until that loader result is a `complete` load of the live season. `SHARE` and `SNAP` read
-`utils/portfolioUsage.js`'s `buildInSeasonUsage` (over Market's `buildWindowStats`, the same CR-34 keys): the
-live season's value is the main line and the `{dataSeason}` value sits beneath it in grey (`2025 33%`). `SHARE` is Market's
-games-played share — Σ the player's weekly targets (WR/TE) or carries (RB) ÷ Σ his team's weekly totals
-over the weeks he played, each week credited to that week's team — and `SNAP` is offensive snap share
-(`—` for a quarterback). The live season's gamelogs are requested on demand through App's
-`onNeedGameLogSeason`; until they settle (or when a season's file is not complete) a week is credited to
-the season team and the legend appends `Mid-season team changes are not split for {years}.`
-(`seasonsWithoutWeekTeams`). Out of season `SHARE`/`SNAP` are the `{dataSeason}` games-played share — the line in season shows in grey, from `buildInSeasonUsage`'s `prior` side (Market's `buildWindowStats`, with the legend's unsplit-season caption); `GAMES` reads the served `weeklyStatus` as before. The `ROS` cell is the bare number; the share of the estimate that comes
+until that loader result is a `complete` load of the live season. `SHARE` and
+`SNAP` show `/week`'s own usage: `utils/portfolioUsage.js`'s `buildLiveWeeklyUsage` over the same live weekly
+loader result (`weeklyUsage.js`'s `playedWeeklyMapsFromResult`: weeks before the current one) and App's
+`starterWeeks` — `SHARE` is targets ÷ team pass attempts (WR/TE) or carries ÷ team rush attempts (RB), none
+for a quarterback; `SNAP` is offensive snaps ÷ his team's offensive snaps, every position. Each main value is
+coloured by `utils/usagePercentiles.js`'s league-starter pool (`scaleCss`/`scaleInk`), uncoloured below
+`USAGE_POOL_MIN_WEEKS` played weeks or `USAGE_POOL_MIN_PLAYERS` pool members, and reads `—` until that loader
+result is a `complete` load of the live season. `SNAP` keeps the `{dataSeason}` value in grey beneath
+(`buildInSeasonUsage`'s `prior` side); `SHARE` has no grey line. The live season's gamelogs are still
+requested through App's `onNeedGameLogSeason` (the offences' QB column). Out of season `SHARE`/`SNAP` are the `{dataSeason}` games-played share — the line in season shows in grey, from `buildInSeasonUsage`'s `prior` side (Market's
+`buildWindowStats`; the legend appends `Mid-season team changes are not split for {dataSeason}.` while that
+season's gamelogs are not complete); `GAMES` reads the served `weeklyStatus` as before. The `ROS` cell is the bare number; the share of the estimate that comes
 from this season's games opens in a per-cell `DefinitionPopover` (opening it does not open the player).
 
 *Ladders, weakest slots, offences.* In season the ladders' first column is `{liveSeason} · SO FAR` (the
