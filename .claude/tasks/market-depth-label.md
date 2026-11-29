@@ -216,3 +216,5 @@ name in every view").
   DL1–DL4 each red on its named mutation, then reverted.
 - **Deviations from the task file:** none.
 - **Final re-review outcome:** clean — no flags surviving.
+
+Signed off by Anton 2026-11-29
