@@ -1,5 +1,6 @@
 import { PlayerHeadshot } from '../dp/SleeperImages'
 import { injuryShort } from '../../utils/injuryStatus'
+import { olLastName } from '../../utils/depthChartStats'
 
 // The offence formation, shared by the team page and the pop-up (rendered only by
 // teams/DepthChart.jsx). One DOM: CSS grid areas (.dc-formation, src/index.css) make it a stacked
@@ -112,7 +113,7 @@ function SlotBlock({ code, area, entries, facts, owners, ownersKnown, myTeamName
 
 // The formation shows the rank-1 lineman per slot only.
 function OlBlock({ slot, entry, onOpen }) {
-  const lastName = entry ? entry.name.split(' ').slice(-1)[0] : null
+  const lastName = entry ? olLastName(entry.name) : null
   return (
     <div data-testid={`dc-slot-${slot}`} className="flex flex-col items-center gap-1 min-w-0 text-center">
       <span className="flex shrink-0 rounded-full md:mt-2">

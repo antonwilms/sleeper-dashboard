@@ -48,6 +48,7 @@ export function UsageSplit({ windowStats, playersMap, abbr, window, subjectId = 
       ) : (
         <>
           <div className="h-2.5 rounded-full overflow-hidden flex gap-[2px]">
+            {/* PROVISIONAL(heuristic): shares credit a traded player's weeks to his season team when the window season's gamelogs are not loaded · this view never requests them · complete gamelogs for the window season */}
             {split.named.map(p => (
               <div key={p.id} data-testid={`dc-usage-seg-${p.id}`} className={colour(p)} style={{ width: `${(p.share / split.scale) * 100}%` }} />
             ))}

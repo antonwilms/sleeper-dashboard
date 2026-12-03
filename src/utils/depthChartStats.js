@@ -80,3 +80,12 @@ export function buildUsageSplit({ windowStats, playersMap, abbr, metric }) {
   // PROVISIONAL(heuristic): Others is 100% minus the named players' games-played shares · games-played shares do not partition the team's total · a per-player share of the team's season total would make it exact
   return { named, others: Math.max(0, 1 - sum), scale: Math.max(1, sum) }
 }
+
+const NAME_SUFFIXES = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v'])
+
+// OL label: the last name, skipping a trailing generational suffix ("Jr.", "III"). One-word names pass through.
+export function olLastName(name) {
+  const tokens = String(name ?? '').split(/\s+/).filter(Boolean)
+  while (tokens.length > 1 && NAME_SUFFIXES.has(tokens[tokens.length - 1].toLowerCase().replace(/\./g, ''))) tokens.pop()
+  return tokens.length ? tokens[tokens.length - 1] : ''
+}

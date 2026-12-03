@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  depthChartWindow, depthChartLines, depthChartWindowStats, buildStarterFacts, buildUsageSplit,
+  depthChartWindow, depthChartLines, depthChartWindowStats, buildStarterFacts, buildUsageSplit, olLastName,
 } from './depthChartStats'
 import { buildWindowStats } from './marketWindowStats'
 
@@ -88,5 +88,15 @@ describe('depthChartStats', () => {
       { player_id: 'b', dynastyScore: { score: null } },
     ]
     for (const id of ['a', 'b', 'c']) expect(facts(id, { playerRows }).dyn).toBeNull()
+  })
+})
+
+describe('olLastName', () => {
+  it('shows the last name, skipping a trailing generational suffix', () => {
+    expect(olLastName('Steve Avila')).toBe('Avila')
+    expect(olLastName('Rob Havenstein Jr.')).toBe('Havenstein')
+    expect(olLastName('Joe Smith III')).toBe('Smith')
+    expect(olLastName('Jr.')).toBe('Jr.')
+    expect(olLastName(null)).toBe('')
   })
 })
