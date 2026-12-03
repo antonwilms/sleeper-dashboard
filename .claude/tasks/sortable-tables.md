@@ -412,3 +412,5 @@ Session 1, 2026-12-03. Implementation: `74b91ca` (parent `c7fc10f`), Session 2 o
 - `PROVISIONAL(` inventory: 53 tags before and after; none added or removed.
 - Smoke (Session 2): /week, /portfolio, /league/standings sorted as specified; "—" rows seen sinking live only on
   This Week's PROJ — My Team and Standings null-sink covered by tests only.
+
+Signed off by Anton 2026-12-03
