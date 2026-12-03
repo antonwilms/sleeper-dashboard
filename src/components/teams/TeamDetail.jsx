@@ -143,6 +143,7 @@ export function TeamDetail({
   playerRows = [], loaded = false, careerStats, teamContextByYear, myTeamName = null,
   coaching = null, onNeedTeamHistory,
   playersMap = null, rosterTeams = null, oline = null, onNeedOline = null, onOpenPlayerDetail = null, liveSeason = null,
+  currentSeasonTotals = null, liveUsable = false, liveWeeklyRows = null, scoringSettings = null, gameLogsByYear = null,
 }) {
   const { abbr } = useParams()
   const [searchParams] = useSearchParams()
@@ -248,6 +249,13 @@ export function TeamDetail({
             onNeedOline={onNeedOline}
             onOpenPlayerDetail={onOpenPlayerDetail}
             liveSeason={liveSeason}
+            careerStats={careerStats}
+            currentSeasonTotals={currentSeasonTotals}
+            liveUsable={liveUsable}
+            liveWeeklyRows={liveWeeklyRows}
+            scoringSettings={scoringSettings}
+            gameLogsByYear={gameLogsByYear}
+            playerRows={playerRows}
           />
         )}
       </div>

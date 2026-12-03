@@ -1,14 +1,20 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DegradedBlock } from '../dp/DegradedBlock'
+import { OffenceFormation } from './OffenceFormation'
+import { UsageSplit } from './UsageSplit'
 import {
   UNITS, FANTASY_SLOTS, buildDepthChart, buildOlIdIndex, buildOlSlots, buildOwnerIndex,
 } from '../../utils/depthChart'
+import {
+  depthChartWindow, depthChartLines, depthChartWindowStats, buildStarterFacts,
+} from '../../utils/depthChartStats'
 import { injuryShort } from '../../utils/injuryStatus'
 
-// Team depth chart (`/teams/:abbr?view=depth`) — formation layout. Sleeper's slot code is the slot;
-// OL cards come from nflverse/oline (CR-35). Fantasy layer (owner, "yours", injury chip, click →
-// pop-up) is keyed on the SLOT code, never on position, and applies to QB/RB/WR/TE/K slots only.
-// View-only: nothing here feeds projection/scoring.
+// Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's §depth. The
+// offence view is the formation (teams/OffenceFormation.jsx) plus the usage split; defence and special
+// teams keep fixed-width slot cards. Sleeper's slot code is the slot; OL comes from nflverse/oline
+// (CR-35). On the cards the fantasy layer (owner, "yours", injury chip, click → pop-up) is keyed on
+// the SLOT code, never on position. View-only: nothing here feeds projection/scoring.
 
 const CARD = 'w-[150px] bg-dp-card border border-dp-border rounded-[10px] p-[10px]'
 const ROW = 'flex flex-wrap justify-center gap-[10px]'
@@ -81,32 +87,18 @@ function SlotCard({ testId, label, entries, fantasy = false, owners, myTeamName,
   )
 }
 
-function OlCard({ slot, entries, onOpen }) {
-  const starter = entries[0]
-  const render = (e, cls) => (e.sleeperId ? (
-    <button type="button" data-testid={`dc-ol-${e.sleeperId}`} onClick={() => onOpen?.(e.sleeperId)} className={`text-left hover:underline ${cls}`}>{e.name}</button>
-  ) : (
-    <span data-testid="dc-ol-unmapped" className={cls}>{e.name}</span>
-  ))
-  return (
-    <div data-testid={`dc-slot-${slot}`} className={CARD}>
-      <div className="font-dp-mono text-[10px] tracking-[0.08em] uppercase text-dp-muted-2 mb-1">{slot}</div>
-      {starter ? render(starter, 'text-[13px] font-semibold text-dp-text') : <div className="text-[13px] font-semibold text-dp-text">—</div>}
-      {entries.slice(1).map((e, i) => (
-        <div key={`${e.name}-${i}`} className="text-[11.5px] text-dp-muted mt-0.5">{i + 2}. {render(e, '')}</div>
-      ))}
-    </div>
-  )
-}
-
-function SectionHeading({ children }) {
-  return <h2 className="text-[13px] font-semibold text-dp-text mt-2">{children}</h2>
-}
+const UNIT_VIEWS = [
+  { id: 'offense', label: 'Offense' }, { id: 'defense', label: 'Defense' }, { id: 'special', label: 'Special teams' },
+]
+const FORMATION_FANTASY_SLOTS = ['QB', 'RB', 'LWR', 'SWR', 'RWR', 'TE']
 
 export function DepthChart({
   abbr, playersMap, rosterTeams, myTeamName = null, oline = null, onNeedOline, onOpenPlayerDetail, liveSeason = null,
+  subjectId = null, careerStats = null, currentSeasonTotals = null, liveUsable = false, liveWeeklyRows = null,
+  scoringSettings = null, gameLogsByYear = null, playerRows = null,
 }) {
   useEffect(() => { onNeedOline?.() }, [onNeedOline])
+  const [unit, setUnit] = useState('offense')
 
   const chart = useMemo(() => buildDepthChart({ playersMap, abbr }), [playersMap, abbr])
   const olIndex = useMemo(() => buildOlIdIndex(playersMap), [playersMap])
@@ -114,9 +106,33 @@ export function DepthChart({
   const olState = oline?.complete ? (oline.latestByTeam?.[abbr] ?? null) : null
   const ol = useMemo(() => buildOlSlots(olState, olIndex, playersMap), [olState, olIndex, playersMap])
 
-  const caption = olState
-    ? `Current depth chart (Sleeper; OL from ESPN via nflverse, as of ${olState.date})`
-    : 'Current depth chart (Sleeper)'
+  // One window per render — Market's default; every number on the formation and the split reads it.
+  const window = useMemo(
+    () => depthChartWindow({ careerStats, currentSeasonTotals, liveUsable }),
+    [careerStats, currentSeasonTotals, liveUsable]
+  )
+  const lines = useMemo(
+    () => depthChartLines({ window, careerStats, liveWeeklyRows, scoringSettings }),
+    [window, careerStats, liveWeeklyRows, scoringSettings]
+  )
+  const windowStats = useMemo(
+    () => depthChartWindowStats({ window, careerStats, currentSeasonTotals, playersMap, gameLogsByYear }),
+    [window, careerStats, currentSeasonTotals, playersMap, gameLogsByYear]
+  )
+  const facts = useMemo(() => buildStarterFacts({
+    ids: FORMATION_FANTASY_SLOTS.flatMap(code => (chart.slots[code] ?? []).map(e => e.id)),
+    lines, windowStats, playersMap, playerRows,
+  }), [chart, lines, windowStats, playersMap, playerRows])
+
+  const empty = [chart.slots, chart.generic, chart.other].every(group => Object.values(group).every(l => l.length === 0))
+    && chart.unplaced.length === 0
+  if (empty) {
+    return <DegradedBlock kind="no-baseline">No depth chart for {abbr}.</DegradedBlock>
+  }
+
+  const caption = 'Sleeper depth order'
+    + (olState ? ` · OL via nflverse, as of ${olState.date}` : '')
+    + (window ? ` · ${window.label}` : '')
 
   const slotCard = (code) => (
     <SlotCard
@@ -136,10 +152,7 @@ export function DepthChart({
   const otherCard = (unit) => chart.other[unit]?.length
     ? plainCard(`dc-other-${unit}`, `${unit} · other`, chart.other[unit]) : null
 
-  const olSlots = UNITS.find(u => u.id === 'OL').slots
-  // OL unit: five cards in the formation row when a state is available; otherwise one status block
-  // under the row (loading / not-yet-accruing / no-baseline).
-  let olCards = null
+  // OL: the formation shows linemen when a state is available, else one status block in their area.
   let olStatus = null
   if (oline == null) {
     olStatus = <p className="text-sm text-dp-muted italic">Loading offensive line…</p>
@@ -155,11 +168,8 @@ export function DepthChart({
         No offensive-line depth chart for {abbr}.
       </DegradedBlock>
     )
-  } else {
-    olCards = olSlots.map(s => <OlCard key={s} slot={s} entries={ol.slots[s]} onOpen={onOpenPlayerDetail} />)
   }
 
-  const wrOrder = ['LWR', 'SWR']
   const defenceRows = UNITS.filter(u => u.side === 'defence').map(u => {
     const cards = u.slots
       .filter(s => !(u.optional ?? []).includes(s) || (chart.slots[s]?.length ?? 0) > 0)
@@ -178,26 +188,49 @@ export function DepthChart({
     <div className="flex flex-col gap-3">
       <p data-testid="depth-caption" className="text-[11px] text-dp-muted">{caption}</p>
 
-      <SectionHeading>Offence</SectionHeading>
-      <div className={ROW}>
-        {wrOrder.map(slotCard)}
-        {olCards}
-        {slotCard('TE')}
-        {slotCard('RWR')}
+      <div className="flex flex-wrap gap-1">
+        {UNIT_VIEWS.map(v => (
+          <button
+            key={v.id}
+            type="button"
+            data-testid={`dc-unit-${v.id}`}
+            aria-pressed={unit === v.id}
+            onClick={() => setUnit(v.id)}
+            className={`text-xs px-2.5 py-1 rounded-md border ${
+              unit === v.id ? 'bg-dp-up-bg border-dp-up-border text-dp-up-text' : 'border-dp-border text-dp-muted'
+            }`}
+          >{v.label}</button>
+        ))}
       </div>
-      {olStatus}
-      <div className={ROW}>{slotCard('QB')}</div>
-      <div className={ROW}>{slotCard('RB')}</div>
-      {(offenceOther.length > 0 || olOther.length > 0) && <div className={ROW}>{offenceOther}{olOther}</div>}
 
-      <SectionHeading>Defence</SectionHeading>
-      {defenceRows}
+      {unit === 'offense' && (
+        <>
+          <OffenceFormation
+            chart={chart}
+            ol={olStatus ? null : ol}
+            olStatus={olStatus}
+            facts={facts}
+            owners={owners}
+            ownersKnown={rosterTeams != null}
+            myTeamName={myTeamName}
+            subjectId={subjectId}
+            onOpen={onOpenPlayerDetail}
+          />
+          {(offenceOther.length > 0 || olOther.length > 0) && <div className={ROW}>{offenceOther}{olOther}</div>}
+          {window && (
+            <UsageSplit windowStats={windowStats} playersMap={playersMap} abbr={abbr} window={window} subjectId={subjectId} />
+          )}
+        </>
+      )}
 
-      <SectionHeading>Special teams</SectionHeading>
-      <div className={ROW}>
-        {['K', 'P', 'LS'].map(slotCard)}
-        {stOther}
-      </div>
+      {unit === 'defense' && defenceRows}
+
+      {unit === 'special' && (
+        <div className={ROW}>
+          {['K', 'P', 'LS'].map(slotCard)}
+          {stOther}
+        </div>
+      )}
 
       {chart.unplaced.length > 0 && (
         <div className={ROW}>{plainCard('dc-unplaced', 'Unplaced', chart.unplaced)}</div>

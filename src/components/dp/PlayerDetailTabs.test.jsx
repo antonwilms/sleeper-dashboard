@@ -320,3 +320,26 @@ describe('team link', () => {
     expect(onCloseAll).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('PlayerDetailTabs — §depth', () => {
+  it('21: clicking a teammate on the depth chart calls the shell\'s onOpenPlayerDetail with their id', () => {
+    const teamMap = {
+      ...playersMap,
+      p1: { ...playersMap.p1, depth_chart_position: 'LWR', depth_chart_order: 1 },
+      mate: { player_id: 'mate', position: 'QB', full_name: 'Team Mate', age: 25, years_exp: 2, team: 'DAL', depth_chart_position: 'QB', depth_chart_order: 1 },
+    }
+    const onOpenPlayerDetail = vi.fn()
+    render(
+      <MemoryRouter>
+        <ProfileDataContext.Provider value={{ ...baseContextValue, playersMap: teamMap }}>
+          <PlayerDetailTabs
+            tabs={['p1']} activeTab="p1" onSelectTab={vi.fn()} onCloseTab={vi.fn()} onCloseAll={vi.fn()}
+            onOpenPlayerDetail={onOpenPlayerDetail} myTeamName={null}
+          />
+        </ProfileDataContext.Provider>
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByTestId('dc-player-mate'))
+    expect(onOpenPlayerDetail).toHaveBeenCalledWith('mate')
+  })
+})

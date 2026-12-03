@@ -264,6 +264,11 @@
   --color-dp-missed:      #E24B4A;  /* did not play — solid, no text */
   --color-dp-bye:         #E8E6E0;  /* bye base */
   --color-dp-bye-stripe:  #B4B2A9;  /* bye hatch */
+  /* Depth-chart usage split, by position (teams/UsageSplit.jsx) */
+  --color-dp-pos-qb:      #a78bfa;
+  --color-dp-pos-rb:      #2dd4bf;
+  --color-dp-pos-wr:      #64748b;
+  --color-dp-pos-te:      #a3a33a;
 
   --font-dp-sans: 'Inter Variable', system-ui, sans-serif;
   --font-dp-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -276,6 +281,13 @@
   background-color: var(--color-dp-bye);
   background-image: repeating-linear-gradient(45deg, var(--color-dp-bye-stripe) 0 1.5px, transparent 1.5px 4px);
 }
+
+/* Depth-chart formation (teams/OffenceFormation.jsx). One DOM: a stacked list below md, the field from md. */
+.dc-formation { display: grid; grid-template-columns: 1fr; row-gap: 16px;
+  grid-template-areas: "qb" "rb" "lwr" "swr" "rwr" "te" "ol"; }
+@media (width >= 48rem) { .dc-formation { column-gap: 12px; row-gap: 20px;
+  grid-template-columns: 1fr 1fr 3fr 1fr 1fr;
+  grid-template-areas: "lwr . ol te rwr" ". swr qb . ." ". . . rb ."; } }
 
 /* Dark token overrides — the only live branch since dp-v2 Slice 0 (dark-only, .dark unconditional). */
 .dark {

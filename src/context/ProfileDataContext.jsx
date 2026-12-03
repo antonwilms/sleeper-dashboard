@@ -3,7 +3,8 @@ import { createContext, useContext } from 'react'
 // Provides data inputs the player profile needs (careerStats, playersMap, playerRows,
 // positionPeakPPG, ktcMap, historicalShares, collegeStats, seasonProjections, enrichmentMap, advStats,
 // teamContextByYear, gameLogsByYear, nflScheduleByYear, nflState, liveWeeklyRows,
-// scoringSettings, onNeedGameLogSeason, currentSeasonTotals) — eighteen keys. `nflState`, `liveWeeklyRows`, `scoringSettings` and `onNeedGameLogSeason` are P5c's (the phase input, the live
+// scoringSettings, onNeedGameLogSeason, currentSeasonTotals, rosterTeams, oline, onNeedOline) —
+// twenty-one keys. `rosterTeams`, `oline` and `onNeedOline` are view-only, for the pop-up's §depth. `nflState`, `liveWeeklyRows`, `scoringSettings` and `onNeedGameLogSeason` are P5c's (the phase input, the live
 // season's Sleeper weekly rows, the scoring they are scored in, and the game log's on-demand season loader).
 // `currentSeasonTotals` is the live season's season-totals, the object Market reads, for the pop-up's Opp/G
 // before → now line (popup-opp-before-after) and the usage grid's live column.

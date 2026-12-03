@@ -144,12 +144,12 @@ function renderModal(playerId, contextOverrides = {}) {
 }
 
 describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
-  it('the index lists eight entries in order', () => {
+  it('the index lists nine entries in order', () => {
     const { container } = renderModal('wrTrd')
     expect(screen.getAllByText('Environment').length).toBeGreaterThan(0)
     const sectionIds = [...container.querySelectorAll('section[data-section-id]')].map(s => s.dataset.sectionId)
     expect(sectionIds).toEqual([
-      'overview', 'game-log', 'distribution', 'usage', 'availability', 'environment', 'drivers', 'why-next',
+      'overview', 'game-log', 'distribution', 'usage', 'availability', 'depth', 'environment', 'drivers', 'why-next',
     ])
   })
 

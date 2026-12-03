@@ -28,14 +28,14 @@ const PIPELINE = [
 
 describe('oline / depth chart stay view-only', () => {
   for (const f of PIPELINE) {
-    it(`${f} does not import nflOline / depthChart or name loadNflOline`, () => {
+    it(`${f} does not import nflOline / depthChart / depthChartStats or name loadNflOline`, () => {
       const src = readFileSync(f, 'utf8')
-      expect(src).not.toMatch(/from\s+['"][^'"]*(nflOline|depthChart)['"]/)
+      expect(src).not.toMatch(/from\s+['"][^'"]*(nflOline|depthChart|depthChartStats)['"]/)
       expect(src).not.toMatch(/loadNflOline/)
     })
   }
 
-  for (const f of ['src/api/nflOline.js', 'src/utils/depthChart.js']) {
+  for (const f of ['src/api/nflOline.js', 'src/utils/depthChart.js', 'src/utils/depthChartStats.js']) {
     it(`${f} imports nothing from the PIPELINE`, () => {
       const src = readFileSync(f, 'utf8')
       const imports = [...src.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(m => m[1])

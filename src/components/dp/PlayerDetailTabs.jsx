@@ -239,6 +239,7 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
               myTeamName={myTeamName}
               onCompare={() => setDropdownOpen(true)}
               onNavigateAway={onCloseAll}
+              onOpenPlayerDetail={onOpenPlayerDetail}
             />
           )}
         </div>

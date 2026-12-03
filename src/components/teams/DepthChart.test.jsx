@@ -9,11 +9,14 @@ expect.extend(jestDomMatchers)
 afterEach(cleanup)
 
 const pm = {
-  de1: { team: 'KC', position: 'DE', full_name: 'Starter Lde', depth_chart_position: 'LDE', depth_chart_order: 1, injury_status: 'Out' },
+  // Keys are inserted in REVERSE depth order, so only the sort can produce the depth order.
   de2: { team: 'KC', position: 'DE', full_name: 'Backup Lde', depth_chart_position: 'LDE', depth_chart_order: 2 },
+  de1: { team: 'KC', position: 'DE', full_name: 'Starter Lde', depth_chart_position: 'LDE', depth_chart_order: 1, injury_status: 'Out' },
   dl1: { team: 'KC', position: 'DT', full_name: 'Generic Dl', depth_chart_position: 'DL', depth_chart_order: 1 },
   ol1: { team: 'KC', position: 'OT', full_name: 'Sleeper Olman', depth_chart_position: 'OL', depth_chart_order: 1, gsis_id: '00-9', espn_id: 9 },
   mapped: { team: 'KC', position: 'OT', full_name: 'Mapped Tackle', depth_chart_position: 'OL', gsis_id: '00-7', espn_id: 7 },
+  qbN: { team: 'KC', position: 'QB', full_name: 'Nolan Null', depth_chart_position: 'QB' },
+  qb2: { team: 'KC', position: 'QB', full_name: 'Second Back', depth_chart_position: 'QB', depth_chart_order: 2 },
   qb: { team: 'KC', position: 'QB', full_name: 'Quincy Back', depth_chart_position: 'QB', depth_chart_order: 1 },
   wr: { team: 'KC', position: 'WR', full_name: 'Wide Rec', depth_chart_position: 'LWR', depth_chart_order: 1 },
   te: { team: 'KC', position: 'TE', full_name: 'Tight End', depth_chart_position: 'TE', depth_chart_order: 1, injury_status: 'Questionable', injury_body_part: 'Knee' },
@@ -22,7 +25,7 @@ const pm = {
   dt: { team: 'KC', position: 'DT', full_name: 'Tackle Dt', depth_chart_position: 'RDE', depth_chart_order: 1, injury_status: 'Out' },
 }
 const rosterTeams = [
-  { teamName: 'My Squad', starters: [{ id: 'qb' }], bench: [{ id: 'fb' }], reserve: [], taxi: [] },
+  { teamName: 'My Squad', starters: [{ id: 'qb' }], bench: [{ id: 'fb' }, { id: 'qb2' }], reserve: [], taxi: [] },
   { teamName: 'Other Squad', starters: [{ id: 'wr' }], bench: [], reserve: [], taxi: [] },
 ]
 const oline = {
@@ -32,6 +35,9 @@ const oline = {
     { slot: 'LG', rank: 1, name: 'Mapped Tackle', gsisId: '00-7', espnId: '7' },
   ] } },
 }
+
+const snapRow = (off) => ({ gamesPlayed: 1, fantasyPoints: 10, team: 'KC', stats: { off_snp: off, tm_off_snp: 100 } })
+const careerStats = { 2025: { qb: snapRow(98), wr: snapRow(88) } }
 
 function setup(props = {}) {
   const onOpenPlayerDetail = vi.fn(), onNeedOline = vi.fn()
@@ -47,59 +53,142 @@ function setup(props = {}) {
 describe('DepthChart', () => {
   it('14: order-1 LDE is the starter line, order-2 the backup', () => {
     setup()
+    fireEvent.click(screen.getByTestId('dc-unit-defense'))
     const card = screen.getByTestId('dc-slot-LDE')
     expect(card.textContent).toMatch(/Starter Lde.*2\. Backup Lde/)
     expect(card.textContent.indexOf('Starter Lde')).toBeLessThan(card.textContent.indexOf('Backup Lde'))
   })
   it('15: generic DL card renders the DL-coded player', () => {
     setup()
+    fireEvent.click(screen.getByTestId('dc-unit-defense'))
     expect(within(screen.getByTestId('dc-generic-DL')).getByText('Generic Dl')).toBeInTheDocument()
   })
   it('16: OL cards come from oline; Sleeper OL names appear nowhere', () => {
     setup()
-    expect(within(screen.getByTestId('dc-slot-LT')).getByText('Oline Leftie')).toBeInTheDocument()
+    expect(within(screen.getByTestId('dc-slot-LT')).getByText('Leftie')).toBeInTheDocument()
     expect(screen.queryByText('Sleeper Olman')).toBeNull()
   })
   it('17: unmapped OL is text, mapped OL is a button that opens the pop-up', () => {
     const { onOpenPlayerDetail } = setup()
-    expect(screen.getByTestId('dc-ol-unmapped').textContent).toBe('Oline Leftie')
-    expect(screen.queryByRole('button', { name: 'Oline Leftie' })).toBeNull()
+    expect(screen.getByTestId('dc-ol-unmapped').textContent).toBe('Leftie')
+    expect(screen.queryByRole('button', { name: 'Leftie' })).toBeNull()
     fireEvent.click(screen.getByTestId('dc-ol-mapped'))
     expect(onOpenPlayerDetail).toHaveBeenCalledWith('mapped')
   })
   it('18: fantasy layer is keyed on slot code', () => {
     const { onOpenPlayerDetail } = setup()
-    expect(within(screen.getByTestId('dc-slot-QB')).getByText('yours')).toBeInTheDocument()
+    expect(within(screen.getByTestId('dc-owner-qb')).getByText('Your team')).toBeInTheDocument()
     expect(within(screen.getByTestId('dc-slot-LWR')).getByText('Other Squad')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('dc-player-qb'))
     expect(onOpenPlayerDetail).toHaveBeenCalledWith('qb')
     expect(screen.getByTestId('dc-injury-te').textContent).toBe('Q')
     expect(screen.getByTestId('dc-injury-te')).toHaveAttribute('title', 'Questionable · Knee')
-    // defender: no button, no chip
-    expect(screen.queryByTestId('dc-player-de1')).toBeNull()
-    expect(screen.queryByTestId('dc-injury-de1')).toBeNull()
     // slot/position disagreement
     expect(screen.getByTestId('dc-player-fb')).toBeInTheDocument()
     expect(screen.getByTestId('dc-other-WR').textContent).toContain('Kick Returner')
     expect(screen.queryByTestId('dc-player-kr')).toBeNull()
-    expect(screen.queryByTestId('dc-injury-dt')).toBeNull()
   })
-  it('19: caption and oline states', () => {
+  it('19: caption and oline states, each OL status inside the formation', () => {
+    const status = (text) => within(screen.getByTestId('dc-formation')).getByText(text)
+    const caption = () => screen.getByTestId('depth-caption').textContent
     const { onNeedOline } = setup()
     expect(onNeedOline).toHaveBeenCalled()
-    expect(screen.getByTestId('depth-caption').textContent.endsWith('as of 2026-11-07)')).toBe(true)
+    expect(caption()).toBe('Sleeper depth order · OL via nflverse, as of 2026-11-07')
+    cleanup()
+    setup({ careerStats })
+    expect(caption()).toBe('Sleeper depth order · OL via nflverse, as of 2026-11-07 · 2025')
     cleanup()
     setup({ oline: null })
-    expect(screen.getByText('Loading offensive line…')).toBeInTheDocument()
-    expect(screen.getByTestId('depth-caption').textContent).toBe('Current depth chart (Sleeper)')
+    expect(status('Loading offensive line…')).toBeInTheDocument()
+    expect(caption()).toBe('Sleeper depth order')
+    for (const slot of ['LWR', 'QB', 'RB', 'TE']) expect(screen.getByTestId(`dc-slot-${slot}`)).toBeInTheDocument()
+    expect(screen.getByTestId('dc-player-wr')).toBeInTheDocument()
     cleanup()
     setup({ oline: { complete: false } })
-    expect(screen.getByText('NOT YET — ACCRUING')).toBeInTheDocument()
+    expect(status('NOT YET — ACCRUING')).toBeInTheDocument()
+    expect(status(/No offensive-line depth chart loaded for 2026/)).toBeInTheDocument()
     cleanup()
     setup({ oline: { complete: true, year: 2026, generatedAt: '2026-11-07T00:00:00Z', latestByTeam: { BUF: oline.latestByTeam.KC } } })
-    expect(screen.getByText('NO BASELINE')).toBeInTheDocument()
-    expect(screen.getByText('No offensive-line depth chart for KC.')).toBeInTheDocument()
+    expect(status('NO BASELINE')).toBeInTheDocument()
+    expect(status('No offensive-line depth chart for KC.')).toBeInTheDocument()
     expect(screen.queryByTestId('dc-slot-LT')).toBeNull()
-    expect(screen.getByTestId('depth-caption').textContent).toBe('Current depth chart (Sleeper)')
+    expect(caption()).toBe('Sleeper depth order')
+  })
+
+  it('T6: the formation lists a slot in depth order, a null order last', () => {
+    setup()
+    const text = screen.getByTestId('dc-slot-QB').textContent
+    expect(screen.getByTestId('dc-player-qb').closest('[data-testid="dc-slot-QB"]')).not.toBeNull()
+    expect(text).toMatch(/Quincy Back.*2 Second Back.*3 Nolan Null/)
+  })
+
+  it('T7: only the user\'s own players read "Your team"; others read their owner or Free agent', () => {
+    setup()
+    expect(screen.getByTestId('dc-owner-qb').textContent).toBe('Your team')
+    expect(screen.getByTestId('dc-owner-qb')).toHaveClass('text-dp-accent')
+    expect(screen.getByTestId('dc-owner-wr').textContent).toBe('Other Squad')
+    expect(screen.getByTestId('dc-owner-wr')).toHaveClass('text-dp-muted')
+    expect(screen.getByTestId('dc-owner-te').textContent).toBe('Free agent')
+    expect(screen.getByTestId('dc-player-qb2').parentElement.textContent).toContain('Your team')
+    // exactly the My Squad players: qb (starter), qb2 (backup), fb (starter)
+    const marked = screen.getAllByText('Your team')
+    expect(marked).toHaveLength(3)
+    expect(marked.every(el => el.classList.contains('text-dp-accent'))).toBe(true)
+  })
+
+  it('T8: unloaded rosters render no owner line, never Free agent', () => {
+    setup({ rosterTeams: null })
+    expect(document.querySelectorAll('[data-testid^="dc-owner-"]')).toHaveLength(0)
+    expect(screen.queryByText('Free agent')).toBeNull()
+    expect(screen.queryByText('Your team')).toBeNull()
+  })
+
+  it('T9: starter, backup and resolvable OL open the pop-up by id; unresolved OL is not a button', () => {
+    const { onOpenPlayerDetail } = setup()
+    for (const [testId, id] of [['dc-player-qb', 'qb'], ['dc-player-qb2', 'qb2'], ['dc-ol-mapped', 'mapped']]) {
+      onOpenPlayerDetail.mockClear()
+      fireEvent.click(screen.getByTestId(testId))
+      expect(onOpenPlayerDetail).toHaveBeenCalledWith(id)
+    }
+    expect(screen.getByTestId('dc-ol-unmapped').closest('button')).toBeNull()
+  })
+
+  it('T10: a QB has no snap figure; a receiver does', () => {
+    setup({ careerStats })
+    expect(screen.getByTestId('dc-meta-qb').textContent).not.toMatch(/snaps/)
+    expect(screen.getByTestId('dc-meta-wr').textContent).toContain('88% snaps')
+    expect(screen.getByTestId('dc-meta-wr').textContent).toContain('Dyn —')
+  })
+
+  it('T11: no subject ring on the team page', () => {
+    setup()
+    expect(document.querySelector('[data-subject]')).toBeNull()
+  })
+
+  it('T12: the unit switch shows one view at a time; defenders stay plain text', () => {
+    setup({ careerStats })
+    expect(screen.getByTestId('dc-formation')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-usage')).toBeInTheDocument()
+    expect(screen.queryByTestId('dc-slot-LDE')).toBeNull()
+    expect(screen.queryByTestId('dc-slot-K')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-unit-defense'))
+    expect(screen.getByTestId('dc-slot-LDE')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-generic-DL')).toBeInTheDocument()
+    expect(screen.queryByTestId('dc-formation')).toBeNull()
+    expect(screen.queryByTestId('dc-usage')).toBeNull()
+    // defender: no button, no chip
+    expect(screen.queryByTestId('dc-player-de1')).toBeNull()
+    expect(screen.queryByTestId('dc-injury-de1')).toBeNull()
+    expect(screen.queryByTestId('dc-injury-dt')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-unit-special'))
+    expect(screen.getByTestId('dc-slot-K')).toBeInTheDocument()
+    expect(screen.queryByTestId('dc-slot-LDE')).toBeNull()
+  })
+
+  it('T14: a team with no depth data renders one degraded block and no switch', () => {
+    setup({ abbr: 'BUF' })
+    expect(screen.getByText('NO BASELINE')).toBeInTheDocument()
+    expect(screen.getByText('No depth chart for BUF.')).toBeInTheDocument()
+    expect(document.querySelector('[data-testid^="dc-unit-"]')).toBeNull()
   })
 })

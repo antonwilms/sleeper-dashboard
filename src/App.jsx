@@ -870,7 +870,11 @@ function App() {
     // popup-opp-before-after — view-only: the live season's season-totals, the same object Market's Model view
     // receives, for the pop-up's Opp/G before → now line. Read raw; the reader applies the usable-season gate.
     currentSeasonTotals,
-  }), [careerStats, leagueData, playerRowsWithProj, positionPeakPPG, ktcMap, historicalShares, collegeStats, scoredSeasonProjections, enrichmentMap, advStats, teamContextByYear, gameLogsByYear, nflScheduleByYear, nflState, defenceWeeklyByYear, onNeedGameLogSeason, currentSeasonTotals])
+    // view-only, for the pop-up's §depth: rosters for the owner lines, and the team page's own oline load.
+    rosterTeams: leagueData?.rosterTeams ?? null,
+    oline: olineLive,
+    onNeedOline,
+  }), [careerStats, leagueData, playerRowsWithProj, positionPeakPPG, ktcMap, historicalShares, collegeStats, scoredSeasonProjections, enrichmentMap, advStats, teamContextByYear, gameLogsByYear, nflScheduleByYear, nflState, defenceWeeklyByYear, onNeedGameLogSeason, currentSeasonTotals, olineLive, onNeedOline])
 
   // ── TopBar's global search (1b Slice vii §4.2) ───────────────────────────────
   // A narrow projection, NOT the full playerRows — the shell has no business holding pipeline
@@ -1662,6 +1666,11 @@ function App() {
                           onNeedOline={onNeedOline}
                           onOpenPlayerDetail={openPlayerDetail}
                           liveSeason={nflState?.season ? parseInt(nflState.season, 10) : null}
+                          currentSeasonTotals={currentSeasonTotals}
+                          liveUsable={liveSeasonUsable}
+                          liveWeeklyRows={selectLiveWeekly(defenceWeeklyByYear, nflState)}
+                          scoringSettings={leagueData?.scoringSettings ?? null}
+                          gameLogsByYear={gameLogsByYear}
                         />
                       } />
                       <Route path="/board" element={<Board />} />

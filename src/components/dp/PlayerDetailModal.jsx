@@ -16,6 +16,7 @@ import { DistributionSection } from './DistributionSection'
 import { UsageEfficiencySection } from './UsageEfficiencySection'
 import { AvailabilityRoleSection } from './AvailabilityRoleSection'
 import { EnvironmentSection } from './EnvironmentSection'
+import { DepthSection } from './DepthSection'
 import { PlayerHeadshot, TeamLogo } from './SleeperImages'
 import { buildTwoYearRanks, ageCaution, cautionAge } from '../../utils/twoYearBaseline'
 import { TwoYearRankCell, AgeCautionMarker } from './TwoYearRank'
@@ -31,9 +32,9 @@ import { deriveDataSeason } from '../../utils/environment'
 //
 // SECTIONS does not control visual order — it drives the index and the scroll-spy's
 // [...SECTIONS].reverse().find(...); the rendered order is the literal JSX order in the scroll
-// column below. Both are kept in this same order (dp-v2 Slice 4c task file §4): Overview → Game
-// log → Distribution → Usage & efficiency → Availability & role → Environment → Score drivers →
-// Why next season. This completes Slice 4 — eight sections total.
+// column below. Both are kept in this same order: Overview → Game log → Distribution → Usage &
+// efficiency → Availability & role → Depth chart → Environment → Score drivers → Why next season —
+// nine sections.
 //
 // Breakpoint variants here are the `dpwide:`/`max-dpwide:` tokens (--breakpoint-dpwide, src/index.css
 // @theme) — never an interpolated `max-[1180px]:`. Tailwind v4 scans class names as literal strings,
@@ -44,6 +45,7 @@ const SECTIONS = [
   { id: 'distribution', label: 'Distribution' },
   { id: 'usage', label: 'Usage & efficiency' },
   { id: 'availability', label: 'Availability & role' },
+  { id: 'depth', label: 'Depth chart' },
   { id: 'environment', label: 'Environment' },
   { id: 'drivers', label: 'Score drivers' },
   { id: 'why-next', label: 'Why next season' },
@@ -71,7 +73,9 @@ const TONE_DOT = {
 // whichever tab is active. onClose is gone from this signature: nothing in the body called it
 // once both close buttons moved to the shell. onCompare is new — it opens the shell's
 // "+ Add player to compare" dropdown from the identity row's Compare button.
-export function PlayerDetailModal({ playerId, myTeamName, onCompare = () => {}, onNavigateAway = () => {} }) {
+export function PlayerDetailModal({
+  playerId, myTeamName, onCompare = () => {}, onNavigateAway = () => {}, onOpenPlayerDetail = () => {},
+}) {
   const {
     player,
     dynastyScore,
@@ -84,12 +88,12 @@ export function PlayerDetailModal({ playerId, myTeamName, onCompare = () => {}, 
     projection,
     mostRecentSeason,
     positionPeakPPG,
-    teamDepthChart,
     availableSeasons,
   } = usePlayerProfile(playerId)
   const {
     careerStats, playersMap, playerRows, gameLogsByYear, nflScheduleByYear, teamContextByYear,
     nflState, liveWeeklyRows, scoringSettings, onNeedGameLogSeason, currentSeasonTotals,
+    rosterTeams, oline, onNeedOline,
   } = useProfileData()
 
   // Lock background scroll while the full-viewport overlay is open.
@@ -786,7 +790,7 @@ export function PlayerDetailModal({ playerId, myTeamName, onCompare = () => {}, 
           </div>
         </section>
 
-        {/* ── §availability: games-played grid + depth chart (Slice 4b) ───────────────────── */}
+        {/* ── §availability: games-played grid (Slice 4b) ─────────────────────────────────── */}
         <section id="availability" data-section-id="availability" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
           <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
             <div className="text-[13px] font-semibold text-dp-text mb-3.5">Availability &amp; role</div>
@@ -794,8 +798,30 @@ export function PlayerDetailModal({ playerId, myTeamName, onCompare = () => {}, 
               careerStats={careerStats}
               playerId={playerId}
               axisSeasons={axisSeasons}
-              teamDepthChart={teamDepthChart}
-              position={player.position}
+            />
+          </div>
+        </section>
+
+        {/* ── §depth: the team's depth chart, the team page's own component ──────────────── */}
+        <section id="depth" data-section-id="depth" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
+          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+            <DepthSection
+              playerId={playerId}
+              team={player.team}
+              playersMap={playersMap}
+              rosterTeams={rosterTeams}
+              myTeamName={myTeamName}
+              playerRows={playerRows}
+              careerStats={careerStats}
+              currentSeasonTotals={currentSeasonTotals}
+              liveUsable={liveUsable}
+              liveWeeklyRows={liveWeeklyRows}
+              scoringSettings={scoringSettings}
+              gameLogsByYear={gameLogsByYear}
+              oline={oline}
+              onNeedOline={onNeedOline}
+              onOpenPlayerDetail={onOpenPlayerDetail}
+              liveSeason={nflState?.season ? parseInt(nflState.season, 10) : null}
             />
           </div>
         </section>

@@ -1,4 +1,3 @@
-import { DegradedBlock } from './DegradedBlock'
 import { buildAvailabilityGrid, STATUS_LABEL } from '../../utils/availabilityGrid'
 
 const STATUS_STYLE = {
@@ -17,13 +16,12 @@ function Legend({ code }) {
   )
 }
 
-// dp-v2 Slice 4b. Two of the design's three blocks — the weekly status strip (Sleeper
-// players-state, capture-only in the data repo, no app loader) is omitted entirely, not stood in
-// with a DegradedBlock: the degraded kinds describe states of data, and this is a state of
-// implementation (task file §4.2).
-export function AvailabilityRoleSection({ careerStats, playerId, axisSeasons, teamDepthChart, position }) {
+// dp-v2 Slice 4b. The games-played grid only; the depth chart is the pop-up's §depth
+// (dp/DepthSection.jsx). The weekly status strip (Sleeper players-state, capture-only in the data repo,
+// no app loader) is omitted entirely, not stood in with a DegradedBlock: the degraded kinds describe
+// states of data, and this is a state of implementation (task file §4.2).
+export function AvailabilityRoleSection({ careerStats, playerId, axisSeasons }) {
   const { rows, hasBye } = buildAvailabilityGrid(careerStats, playerId, axisSeasons)
-  const posGroup = teamDepthChart?.[position] ?? []
   const hasNoGameRecorded = rows.some(r => r.weeks.includes('X'))
 
   return (
@@ -68,31 +66,6 @@ export function AvailabilityRoleSection({ careerStats, playerId, axisSeasons, te
         )}
       </div>
 
-      {/* ── Depth chart ────────────────────────────────────────────────────────────────────── */}
-      <div>
-        <div className="text-[11px] font-semibold text-dp-text-3 mb-2">Depth chart{position ? ` — ${position}` : ''}</div>
-        {posGroup.length === 0 ? (
-          <DegradedBlock kind="no-baseline">No depth chart data for this player&apos;s team.</DegradedBlock>
-        ) : (
-          <div className="flex flex-col gap-1">
-            {posGroup.map(p => (
-              <div
-                key={p.player_id}
-                className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md ${p.player_id === playerId ? 'bg-dp-up-bg' : ''}`}
-              >
-                <span className="font-dp-mono text-[11px] text-dp-muted w-[24px] shrink-0">{p.depthOrder}</span>
-                <span className={`flex-1 min-w-0 text-xs truncate ${p.player_id === playerId ? 'text-dp-up-text' : 'text-dp-text-2'}`}>
-                  {p.full_name}
-                </span>
-                <span className="text-[11px] text-dp-muted w-[80px] shrink-0 truncate">{p.dynastyLabel ?? '—'}</span>
-                <span className="font-dp-mono text-xs text-dp-text-2 w-[40px] shrink-0 text-right">
-                  {p.currentSeasonPPG != null ? p.currentSeasonPPG.toFixed(1) : '—'}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   )
 }

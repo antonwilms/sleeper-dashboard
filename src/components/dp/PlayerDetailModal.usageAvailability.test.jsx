@@ -129,12 +129,12 @@ const usageCell = (container, metric, season) =>
   container.querySelector(`#usage [data-testid="usage-cell"][data-metric="${metric}"][data-season="${season}"]`)
 
 describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 Slice 4b)', () => {
-  it('the index lists seven entries in order, and still scrolls (no route/hash change)', () => {
+  it('the index lists nine entries in order, and still scrolls (no route/hash change)', () => {
     const { container } = renderModal('qb1')
     expect(screen.getAllByText('Usage & efficiency').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Availability & role').length).toBeGreaterThan(0)
     const sectionIds = [...container.querySelectorAll('section[data-section-id]')].map(s => s.dataset.sectionId)
-    expect(sectionIds).toEqual(['overview', 'game-log', 'distribution', 'usage', 'availability', 'environment', 'drivers', 'why-next'])
+    expect(sectionIds).toEqual(['overview', 'game-log', 'distribution', 'usage', 'availability', 'depth', 'environment', 'drivers', 'why-next'])
   })
 
   it('QB renders its own metric set — Completion %, Passer rating, Sack rate — and no snap-share row', () => {
@@ -234,19 +234,6 @@ describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 
     const availability = within(container.querySelector('#availability'))
     expect(availability.queryByText(/NOT YET/)).not.toBeInTheDocument()
     expect(availability.queryByText(/weekly status/i)).not.toBeInTheDocument()
-  })
-
-  it('the depth chart shows the subject\'s own position group with the subject marked', () => {
-    const { container } = renderModal('wrVet')
-    const availability = within(container.querySelector('#availability'))
-    expect(availability.getByText('Veteran Wideout')).toBeInTheDocument()
-    expect(availability.getByText(/Depth chart.*WR/)).toBeInTheDocument()
-  })
-
-  it('a player whose team has no depth data (K, outside QB/RB/WR/TE) renders a degraded block, not an empty list', () => {
-    const { container } = renderModal('k1')
-    const availability = within(container.querySelector('#availability'))
-    expect(availability.getByText(/No depth chart data/)).toBeInTheDocument()
   })
 })
 
