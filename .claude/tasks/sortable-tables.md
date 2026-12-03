@@ -385,3 +385,30 @@ restored (-c, Standings' natural order is its `#` column). Fails if `''` sorts f
 
 - My Team's Draft picks table left unsorted (D6) — say if you want it in.
 - Accepted header tint/emphasis changes (D3).
+
+## Verification
+
+Session 1, 2026-12-03. Implementation: `74b91ca` (parent `c7fc10f`), Session 2 on sonnet.
+
+- **implementation-reviewer (full, opus/high)** on `git diff c7fc10f 74b91ca` — log
+  `.claude/reviews/sortable-tables.implementation-reviewer.md`; §2–§4 no flags. One flag:
+  - `FLAG [fidelity]`: D1's post-condition "`grep -rn "e => e.stopPropagation()" src/components` hits only
+    `stopEvents.js`" is false — `teams/Teams.jsx:317–318` keeps inline `e => e.stopPropagation()` handlers
+    (pre-existing). **Accepted, no change:** Teams is on this task's "Not touched" list and the diff correctly
+    leaves it; the planning pre-check missed that site. The D1 grep is therefore not clean repo-wide; it is clean
+    for the files this slice moved (`Portfolio.jsx`, `TwoYearRank.jsx`, `TeamOffences.jsx`).
+- Fix pass: none needed. Fix-pass re-review: none needed.
+- Session 2 deviations checked by Session 1:
+  - `src/__tests__/twoYearBaselineViewOnly.test.js` (outside the touch list) — the `TwoYearRank.jsx` import
+    allow-list gains `./stopEvents`, a direct consequence of D1's move; the guard is otherwise unchanged. Accepted.
+  - `npm run build` prints a >500 kB chunk-size warning; reproduced identically on `c7fc10f` (pre-change), so
+    pre-existing, not introduced here. Accepted for this slice; the done-definition's "no warnings" is unmet on
+    both sides.
+  - Header-text assertions route through a `headText` helper stripping the idle ` ↕`; `useTableSort` added to
+    CLAUDE.md's `src/hooks/` row; `docs/nav/utils.md` `sortUtils.js` consumers rebuilt from live grep; extra test
+    cases beyond §5. All accepted.
+- Checks re-run by Session 1 at `74b91ca`: `npm test` 207 files / 3883 passed; `npm run lint` 0 problems;
+  `npm run build` succeeds with the pre-existing warning above.
+- `PROVISIONAL(` inventory: 53 tags before and after; none added or removed.
+- Smoke (Session 2): /week, /portfolio, /league/standings sorted as specified; "—" rows seen sinking live only on
+  This Week's PROJ — My Team and Standings null-sink covered by tests only.
