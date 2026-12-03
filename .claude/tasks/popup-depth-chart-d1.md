@@ -269,3 +269,11 @@ Done-definition: `npm test`, `npm run lint`, `npm run build` (the >500 kB chunk 
 - Smoke (Session 2, preview): `/teams/LA?view=depth` formation, caption, line of scrimmage aligned, switch, usage split, no ring; pop-up §depth after §availability, ring on the subject, chart rank matched the rail (WR87), teammate clicks open/activate tabs, 5th evicts the oldest; 375 px stacked list in order. Not judged: whether it looks good (Anton).
 - Noted for Anton, not defects: Sleeper gives IR players no depth slot (Nacua absent from the LA field yet leads its split); phone-width pop-up wraps rank lines and scrolls sideways because of §environment; ring only on starters; most OL headshots fall back to the placeholder; open questions 1–2 above.
 - Playoff-window divergence from the rail: accepted by Anton 2026-12-03 (DD3 (b)).
+
+## Open-item decisions (Anton 2026-12-04)
+
+- K card "yours" → "Your team": goes into D2's plan.
+- A "Not on the depth chart" line for injured-reserve skill players (no Sleeper depth slot): goes into D2's plan.
+- OL backups stay off the field.
+
+Signed off by Anton 2026-12-04
