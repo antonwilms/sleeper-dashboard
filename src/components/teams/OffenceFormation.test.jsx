@@ -65,6 +65,18 @@ describe('OffenceFormation — offensive-line cards', () => {
     expect(within(slot).getByTestId('headshot-fallback')).toBeInTheDocument()
     expect(slot.querySelector('img')).toBeNull()
   })
+
+  it('the photo hover text says where the photo comes from', () => {
+    renderFormation()
+    const wrapper = (slotName) => {
+      const slot = within(screen.getByTestId(`dc-slot-${slotName}`))
+      return (slot.queryByTestId('headshot') ?? slot.getByTestId('headshot-fallback')).parentElement
+    }
+    expect(wrapper('LT')).toHaveAttribute('title', 'Photo from ESPN. No Sleeper match, so the name opens no profile')
+    expect(wrapper('LG')).toHaveAttribute('title', "No photo: this lineman's id has no Sleeper match")
+    expect(wrapper('RT')).not.toHaveAttribute('title')
+    expect(wrapper('C')).not.toHaveAttribute('title')
+  })
 })
 
 describe('OffenceFormation — starter names', () => {
