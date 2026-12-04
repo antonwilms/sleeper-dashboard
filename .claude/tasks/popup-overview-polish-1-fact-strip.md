@@ -336,3 +336,5 @@ Smoke (Session 1, preview at :5174, Chuba Hubbard RB, window 2026 so far):
 - No console errors. The server was stopped.
 
 Noted for slice 2, not this slice: the season chart's tier bands and `RB13/g` rank labels, and the Usage card's ranks, are still sky blue (`dp-up`).
+
+Signed off by Anton 2026-12-05
