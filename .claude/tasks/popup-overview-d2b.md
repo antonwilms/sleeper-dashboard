@@ -148,3 +148,24 @@ Depth unchanged (full); no fix adds a new `full` trigger.
 ## Later slices
 
 None planned.
+
+## Fix pass 1
+
+From implementation-reviewer (full, opus high, on `02d6aa2..6e046b8`; log `.claude/reviews/popup-overview-d2b.implementation-reviewer.md`): one flag, [invariant] two `—` render sites without a `PROVISIONAL(no-data)` tag. Session 1 adds the stale docs mention Session 2 reported. Session 2's deviations 1–9 (hand-back) are accepted, recorded in Verification. Comment and docs only: no behaviour change, no test change. Touch only the lines named.
+
+1. `src/components/dp/OverviewEnvironment.jsx`, the `env-team-${season}` line (`{teams[i] ?? '—'}`, ~:53): put directly above it, as a JSX comment, `{/* PROVISIONAL(no-data): team line reads — for a season with no resolved team · the player has no careerStats row with a team that season · a careerStats row with a team for that season */}`.
+2. `src/components/dp/OverviewUsage.jsx`, the `usage-mini-${row.id}-value` span (`{latest ? row.meta.format(latest.value) : '—'}`, ~:85-87): directly above the span, `{/* PROVISIONAL(no-data): latest value reads — when no column has a finite value · untracked key, no weekly coverage, or no live row in every axis season · the key tracked / weeklyStats served for those seasons */}`.
+3. `docs/ui.md:526`: `(the \`§usage\` section)` → `(the Usage tab's grid)`. Nothing else in the file changes.
+
+Done-definition: `npm test` (`docsAvailabilityClaims.test.js` among them), `npm run lint`, `npm run build`. Each tag stays a single line (the canonical `grep -rn "PROVISIONAL(" src/` inventory must show both). One commit on `main`, not pushed; do not commit the task file or `.claude/reviews/`. Hand back the SHA, the diff, and the `grep -rn "PROVISIONAL(" src/components/dp/Overview*` output.
+
+## Verification
+
+- Implementation: `6e046b8` (Session 2, sonnet). Fix pass 1: `e8896ff` (fix-applier, comments + one docs word).
+- implementation-reviewer, full (opus, high) on `02d6aa2..6e046b8`: 1 flag — [invariant] two `—` render sites untagged (`OverviewEnvironment` team line, `OverviewUsage` latest value) → fixed (FP1). §1 fidelity, §3 test honesty, §4 cross-repo: no flags. Log `.claude/reviews/popup-overview-d2b.implementation-reviewer.md`.
+- Fix-pass re-review, light (sonnet) on `6e046b8..e8896ff`: no flags. Log `.claude/reviews/popup-overview-d2b.fixpass1.implementation-reviewer.md`.
+- Checks at `e8896ff` (Session 1 ran them): npm test 217 files / 3948 pass · lint 0 problems · build clean apart from the pre-existing >500 kB chunk warning.
+- Session 2 deviations, accepted: unavailable / not-loaded / wrong-position strip shows the message only (no "by week" head); a one-season band or median is drawn as a short segment; heatmap definition popovers use `strategy="fixed"` (not clipped by the scroll wrapper); test 10 asserts the gap on snap share and aDOT — a share reads a played season with no targets/carries as a measured 0, which is real data, not a gap; `perfStrip` memo returns `{ strip, season }`; tabs test 1 counts `Environment` inside the Team panel; test 14 checks order before the divider; extra cases (17-week season, not loaded, kicker, low vol, neutral band, cell band). Substitute red step: 17-week test (length 18 — same defect). Stale `§usage` in `docs/ui.md:526` fixed in FP1.
+- Smoke (Session 2, preview, in season, week 13, at `6e046b8`): Jaxon Smith-Njigba — three cards, WR1/2/3 tier labels, `'26 so far`, "9 of 11 games as a top-12 WR", live `/g` equals the rail; every Window option leaves the cards identical while the fact strip's FP/G changes; Josh Allen sack-rate mini; DK Metcalf team line SEA→PIT; compare order and divider; 375 px: no page side-scroll, chart/strip/heatmap scroll inside their cards, minis wrap; no console errors captured. Not checked in the app: a kicker pop-up (no K has a player row; test covers it) and a past-season strip (in season; `weeklyStripFromCareer` returned `ok` on live 2025 data). FP1 changed no rendered output: no re-smoke.
+- Open question 1 settled by data: 2025 QB/RB/WR/TE rows not `league_exact` = 0 (0 in every season 2012–2025), so the off-season strip does not degrade in practice.
+- For Anton's visual judgement (Session 2): tier dashed lines and the POS2/POS3 shading are very faint on the dark card; tier labels sit a little apart from the chart's right edge.
