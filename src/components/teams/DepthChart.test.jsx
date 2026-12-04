@@ -196,7 +196,8 @@ describe('DepthChart', () => {
 describe('DepthChart — off the depth chart, and the K card', () => {
   const withHurt = {
     ...pm,
-    hurt: { team: 'KC', position: 'WR', full_name: 'Hurt Receiver', depth_chart_position: null, status: 'Injured Reserve', injury_status: 'IR' },
+    hurt: { team: 'KC', position: 'WR', full_name: 'Hurt Receiver', depth_chart_position: null, status: 'Inactive', injury_status: 'IR' },
+    healthy: { team: 'KC', position: 'WR', full_name: 'Healthy Receiver', depth_chart_position: null, status: 'Active', injury_status: null },
   }
 
   it('13: names the slot-less skill player under the formation, and the name opens him', () => {
@@ -205,6 +206,7 @@ describe('DepthChart — off the depth chart, and the K card', () => {
     expect(line.textContent).toContain('Not on the depth chart: Hurt Receiver WR')
     expect(screen.getByTestId('dc-offchart-injury-hurt')).toBeInTheDocument()
     expect(line.textContent).not.toContain('Mapped Tackle')
+    expect(line.textContent).not.toContain('Healthy Receiver')
     fireEvent.click(screen.getByTestId('dc-offchart-hurt'))
     expect(onOpenPlayerDetail).toHaveBeenCalledWith('hurt')
   })

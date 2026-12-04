@@ -105,24 +105,22 @@ describe('oline', () => {
 })
 
 describe('buildOffChartSkill', () => {
-  const off = (o) => P({ position: 'WR', depth_chart_position: null, status: 'Injured Reserve', ...o })
+  const off = (o) => P({ position: 'WR', depth_chart_position: null, status: 'Active', injury_status: null, ...o })
 
-  it('13: lists only slot-less QB/RB/WR/TE who are not practice squad or inactive, QB→RB→WR→TE', () => {
+  it('13: lists only slot-less QB/RB/WR/TE carrying an injury tag (any status), QB→RB→WR', () => {
     const playersMap = {
-      te: off({ full_name: 'Ted End', position: 'TE' }),
-      wr: off({ full_name: 'Walt Receiver', injury_status: 'IR', injury_body_part: 'Knee' }),
-      rb: off({ full_name: 'Rob Back', position: 'RB', depth_chart_position: '' }),
-      qb: off({ full_name: 'Quin Back', position: 'QB', status: 'Active' }),
-      slotted: off({ full_name: 'Slot Ted', depth_chart_position: 'LWR' }),
-      squad: off({ full_name: 'Squad Guy', status: 'Practice Squad' }),
-      idle: off({ full_name: 'Idle Guy', status: 'Inactive' }),
-      ol: off({ full_name: 'Olly Tackle', position: 'OT', depth_chart_position: 'OL' }),
-      olNull: off({ full_name: 'Null Tackle', position: 'OT' }),
-      lb: off({ full_name: 'Lou Backer', position: 'LB' }),
-      other: off({ full_name: 'Other Team', team: 'SF' }),
+      wr: off({ full_name: 'Walt Receiver', status: 'Inactive', injury_status: 'IR', injury_body_part: 'Knee' }),
+      rb: off({ full_name: 'Rob Back', position: 'RB', status: 'Active', injury_status: 'Out' }),
+      qb: off({ full_name: 'Quin Back', position: 'QB', status: 'Active', injury_status: 'Questionable' }),
+      healthy: off({ full_name: 'Healthy Guy', status: 'Active', injury_status: null }),
+      empty: off({ full_name: 'Empty Tag', injury_status: '' }),
+      slotted: off({ full_name: 'Slot Ted', depth_chart_position: 'LWR', injury_status: 'IR' }),
+      ol: off({ full_name: 'Olly Tackle', position: 'OT', depth_chart_position: 'OL', injury_status: 'IR' }),
+      lb: off({ full_name: 'Lou Backer', position: 'LB', team: 'KC', injury_status: 'IR' }),
+      other: off({ full_name: 'Other Team', team: 'SF', injury_status: 'IR' }),
     }
     const list = buildOffChartSkill({ playersMap, abbr: 'KC' })
-    expect(list.map(e => e.id)).toEqual(['qb', 'rb', 'wr', 'te'])
+    expect(list.map(e => e.id)).toEqual(['qb', 'rb', 'wr'])
     expect(list.find(e => e.id === 'wr')).toEqual({ id: 'wr', name: 'Walt Receiver', position: 'WR', injuryStatus: 'IR', injuryBodyPart: 'Knee' })
   })
 })

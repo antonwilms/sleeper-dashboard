@@ -104,16 +104,15 @@ export function buildDepthChart({ playersMap, abbr }) {
 }
 
 export const OFF_CHART_POSITIONS = ['QB', 'RB', 'WR', 'TE']
-export const OFF_CHART_EXCLUDED_STATUS = new Set(['Practice Squad', 'Inactive'])
 
-// The team's QB/RB/WR/TE with no Sleeper depth slot (IR, PUP …); practice squad and inactive excluded.
+// The team's QB/RB/WR/TE with no Sleeper depth slot who carry an injury tag (IR, Out, PUP …). Sleeper marks IR players status 'Inactive', so status is not consulted.
 export function buildOffChartSkill({ playersMap, abbr }) {
   const out = []
   for (const [sid, p] of Object.entries(playersMap ?? {})) {
     if (!p || normalizeTeamForSchedule(p.team) !== abbr) continue
     if (!OFF_CHART_POSITIONS.includes(p.position)) continue
     if (typeof p.depth_chart_position === 'string' && p.depth_chart_position !== '') continue
-    if (OFF_CHART_EXCLUDED_STATUS.has(p.status)) continue
+    if (typeof p.injury_status !== 'string' || p.injury_status.trim() === '') continue
     out.push({
       id: sid,
       name: entryName(p, sid),
