@@ -9,8 +9,8 @@ Contracts shared with sleeper-dashboard-data. Ids are permanent; a retired id ke
 - **Tests:** `test/snapshot-capture.test.mjs`
 
 #### CR-02 · season-totals schema & rows
-- **Invariant:** App schema ceiling ≥ written version; rows are players, `TEAM_*` (never summed) and DEF; scoring keys survive.
-- **App:** `src/api/dataStore.js` (`MAX_SUPPORTED_SCHEMA`, `isValidSeasonTotals`)
+- **Invariant:** App schema ceiling ≥ written version; rows are players, `TEAM_*` (never summed) and DEF; scoring keys survive. The app reads `TEAM_*` rows' `team`, `pass_att`, `pass_sack`, `rush_att`, `rush_yd`, `rush_yac` as whole-team totals.
+- **App:** `src/api/dataStore.js` (`MAX_SUPPORTED_SCHEMA`, `isValidSeasonTotals`); `src/utils/olineRank.js` (`buildLineRanks`)
 - **Data:** `lib/sleeper.mjs` (`aggregateWeeks`, `prunePlayerStats`)
 - **Tests:** `test/sleeper.test.mjs`
 

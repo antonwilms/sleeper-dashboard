@@ -35,6 +35,8 @@ export const GLOSSARY = {
   ypc: { label: 'Yards / carry', short: 'Y/C', definition: 'Rushing yards per carry.' },
   yacoPerAtt: { label: 'Yards after contact per carry', short: 'YACo/Att', definition: 'Yards he gained after the first defender made contact, per carry.' },
   ybcPerAtt: { label: 'Yards before contact per carry', short: 'YBC/Att', definition: 'Yards he gained before a defender made contact, per carry, which mostly reflects his blocking.' },
+  olPassPro: { label: 'Pass protection rank', short: 'Pass pro', definition: "The team's sacks per dropback (sacks ÷ pass attempts plus sacks, over all its passers) ranked across the league, 1st being the fewest — a proxy for the offensive line, since sacks also reflect the quarterback and the play calls." },
+  olRunBlock: { label: 'Run blocking rank', short: 'Run block', definition: "The team's yards before contact per carry (rushing yards minus yards after contact, over all its carries) ranked across the league, 1st being the most — a proxy for the offensive line, since it also reflects the scheme and the runner." },
   btkl: { label: 'Broken tackles', short: 'Brk Tkl', definition: 'Tackles he broke or evaded on his carries.' },
   btklPerG: { label: 'Broken tackles per game', short: 'Brk Tkl/G', definition: 'Broken tackles on carries per game played.' },
   btklRate: { label: 'Broken tackle rate', short: 'Brk Tkl%', definition: 'Broken tackles as a share of his carries.' },

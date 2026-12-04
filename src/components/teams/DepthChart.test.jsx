@@ -115,6 +115,31 @@ describe('DepthChart', () => {
     expect(caption()).toBe('Sleeper depth order')
   })
 
+  it('line rank sits on the OL area in every oline state; an under-floor team gets no rank', () => {
+    const team = (code, stats) => ({ team: code, gamesPlayed: 12, stats })
+    const withTeams = { 2025: {
+      ...careerStats[2025],
+      TEAM_KC: team('KC', { pass_att: 380, pass_sack: 20, rush_att: 74, rush_yd: 400, rush_yac: 150 }),
+      TEAM_BUF: team('BUF', { pass_att: 392, pass_sack: 8, rush_att: 300, rush_yd: 1200, rush_yac: 500 }),
+      TEAM_DAL: team('DAL', { pass_att: 360, pass_sack: 40, rush_att: 300, rush_yd: 1100, rush_yac: 500 }),
+    } }
+    const line = () => within(screen.getByTestId('dc-formation')).getByTestId('dc-ol-rank')
+
+    setup({ careerStats: withTeams })
+    expect(screen.getByTestId('dc-ol-rank-pass').textContent).toBe('2nd of 3')
+    expect(line().textContent).toContain('5.0% sacked')
+    expect(screen.getByTestId('dc-ol-rank-run').textContent).toBe('—')
+    expect(line().textContent).toContain('under 75 carries')
+    expect(screen.getByTestId('dc-ol-rank-run').parentElement.textContent).not.toMatch(/\d(st|nd|rd|th)\b/)
+    expect(screen.getByTestId('depth-caption').textContent).toBe('Sleeper depth order · OL via nflverse, as of 2026-11-07 · 2025')
+    cleanup()
+    setup({ careerStats: withTeams, oline: null })
+    expect(line()).toBeInTheDocument()
+    cleanup()
+    setup({ careerStats: null })
+    expect(screen.queryByTestId('dc-ol-rank')).toBeNull()
+  })
+
   it('T6: the formation lists a slot in depth order, a null order last', () => {
     setup()
     const text = screen.getByTestId('dc-slot-QB').textContent

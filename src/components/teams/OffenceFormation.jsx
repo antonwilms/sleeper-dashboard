@@ -1,4 +1,7 @@
 import { PlayerHeadshot } from '../dp/SleeperImages'
+import { DefinitionPopover } from '../dp/DefinitionPopover'
+import { ordinal } from '../../utils/environment'
+import { GLOSSARY } from '../../utils/metricGlossary'
 import { injuryShort } from '../../utils/injuryStatus'
 import { olLastName } from '../../utils/depthChartStats'
 import { MICRO_LABEL, RANK_TEXT } from '../dp/typeScale'
@@ -6,7 +9,8 @@ import { MICRO_LABEL, RANK_TEXT } from '../dp/typeScale'
 // The offence formation, shared by the team page and the pop-up (rendered only by
 // teams/DepthChart.jsx). One DOM: CSS grid areas (.dc-formation, src/index.css) make it a stacked
 // list by position below 1180px (dpwide) and the field from there. Skill starters are cards, linemen
-// small cards (a photo only when the lineman's id resolves to a Sleeper player). View-only.
+// small cards (a photo only when the lineman's id resolves to a Sleeper player). Under the linemen,
+// the team's line rank (utils/olineRank.js). View-only.
 
 const OL_SLOTS = ['LT', 'LG', 'C', 'RG', 'RT']
 const SLOT_AREAS = [['LWR', 'lwr'], ['SWR', 'swr'], ['RWR', 'rwr'], ['TE', 'te'], ['QB', 'qb'], ['RB', 'rb']]
@@ -137,9 +141,30 @@ function OlBlock({ slot, entry, onOpen }) {
   )
 }
 
+// One half of the team line rank: label (popover), then `<ordinal> of <N>` and the value, or `—` with why.
+function LineRankItem({ testId, glossaryId, entry, of, detail, floorText }) {
+  const { label, short, definition } = GLOSSARY[glossaryId]
+  return (
+    <span>
+      <DefinitionPopover term={label} gloss={definition} strategy="fixed">{short}</DefinitionPopover>{' '}
+      {entry.reason == null ? (
+        <>
+          <span data-testid={testId} className={`font-dp-mono ${RANK_TEXT} text-dp-text`}>{ordinal(entry.rank)} of {of}</span>
+          {` · ${detail(entry.value)}`}
+        </>
+      ) : (
+        <>
+          <span data-testid={testId}>—</span>
+          {` (${entry.reason === 'volume' ? floorText : 'no team totals'})`}
+        </>
+      )}
+    </span>
+  )
+}
+
 // `ol` = buildOlSlots' result, or null when `olStatus` (loading / not accruing / no baseline) applies.
 export function OffenceFormation({
-  chart, ol, olStatus, facts, owners, ownersKnown, myTeamName, subjectId, onOpen,
+  chart, ol, olStatus, lineRank, facts, owners, ownersKnown, myTeamName, subjectId, onOpen,
 }) {
   return (
     <div className="bg-dp-card-quiet border border-dp-border rounded-[12px] p-4">
@@ -165,6 +190,13 @@ export function OffenceFormation({
           {olStatus ?? (
             <div className="flex flex-wrap justify-center gap-1.5 dpwide:flex-nowrap">
               {OL_SLOTS.map(s => <OlBlock key={s} slot={s} entry={ol?.slots[s]?.[0] ?? null} onOpen={onOpen} />)}
+            </div>
+          )}
+          {/* PROVISIONAL(heuristic): team sack rate and yards before contact stand in for line grades · no per-lineman grading source · a blocking grade per lineman */}
+          {lineRank && (
+            <div data-testid="dc-ol-rank" className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-dp-muted">
+              <LineRankItem testId="dc-ol-rank-pass" glossaryId="olPassPro" entry={lineRank.passPro} of={lineRank.of.passPro} detail={v => `${(v * 100).toFixed(1)}% sacked`} floorText="under 100 dropbacks" />
+              <LineRankItem testId="dc-ol-rank-run" glossaryId="olRunBlock" entry={lineRank.runBlock} of={lineRank.of.runBlock} detail={v => `${v.toFixed(2)} yds before contact`} floorText="under 75 carries" />
             </div>
           )}
         </div>

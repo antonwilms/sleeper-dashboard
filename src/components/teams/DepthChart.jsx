@@ -9,6 +9,7 @@ import {
   depthChartWindow, depthChartLines, depthChartWindowStats, buildStarterFacts,
 } from '../../utils/depthChartStats'
 import { injuryShort } from '../../utils/injuryStatus'
+import { buildLineRanks, lineRankFor } from '../../utils/olineRank'
 import { MICRO_CHIP, MICRO_LABEL } from '../dp/typeScale'
 
 // Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's Team tab. The
@@ -127,6 +128,11 @@ export function DepthChart({
     lines, windowStats, playersMap, playerRows,
   }), [chart, lines, windowStats, playersMap, playerRows])
 
+  const lineRanks = useMemo(
+    () => buildLineRanks({ window, careerStats, currentSeasonTotals }),
+    [window, careerStats, currentSeasonTotals]
+  )
+
   const empty = [chart.slots, chart.generic, chart.other].every(group => Object.values(group).every(l => l.length === 0))
     && chart.unplaced.length === 0
   if (empty) {
@@ -212,6 +218,7 @@ export function DepthChart({
             chart={chart}
             ol={olStatus ? null : ol}
             olStatus={olStatus}
+            lineRank={lineRankFor(lineRanks, abbr)}
             facts={facts}
             owners={owners}
             ownersKnown={rosterTeams != null}
