@@ -131,3 +131,20 @@ Log `.claude/reviews/popup-fixes-b-oline-rank.plan-reviewer.md` (measured 20,698
 Depth unchanged (full); the fixes add no new trigger.
 
 Approved by Anton 2026-12-04 (plan as reviewed, including the TEAM_* totals source and the CR-02 index clause).
+
+## Fix pass 1 (Session 1, from implementation-reviewer on `cd115e9..b0fb858`)
+
+Review log `.claude/reviews/popup-fixes-b-oline-rank.implementation-reviewer.md` (full, opus high). One flag, [untested]: DD4's API-only render state ("—" with "(no team totals)") has no render test. All five declared deviations accepted (`strategy="fixed"` popovers; `RANK_TEXT`; `b0fb858` citation-only; test 7 split; dropback volume re-adds attempts + sacks, pinned by tests 1 and 7). Change exactly this, nothing else:
+
+1. `src/components/teams/DepthChart.test.jsx` — add one `it` after `'line rank sits on the OL area in every oline state; an under-floor team gets no rank'`: `'without team totals both items read — (no team totals)'`. `setup({ careerStats })` with the file's existing `careerStats` (player rows only, no `TEAM_*` rows). Asserts: `dc-ol-rank-pass` text `—` and `dc-ol-rank-run` text `—`; `dc-ol-rank` text contains `(no team totals)` exactly twice and contains neither `under 100 dropbacks` nor `under 75 carries` nor ` of `. Fails if the no-data branch shows the floor text, a rank, or nothing. Red: in `OffenceFormation.jsx` `LineRankItem` (`:158`) swap the ternary to `entry.reason === 'no-data' ? floorText : 'no team totals'` → fails; restore.
+
+No source change. Run `npm test`, `npm run lint`, `npm run build`. No smoke (test only). Commit on `main`, stage by path, do not push.
+
+## Verification
+
+- Implementation: `b3178a1` + `b0fb858` (backlog citation) (Session 2, sonnet). Fix pass 1: `3d6965e` (fix-applier, sonnet; test only).
+- implementation-reviewer, full (opus, high) on `cd115e9..b0fb858`: 1 flag — [untested] DD4's no-team-totals render state had no render test → fixed (FP1). Scope: every changed path on the touch list. Five declared deviations accepted (`strategy="fixed"` rank popovers; `RANK_TEXT` = `text-[13px]`; `b0fb858` citation only; test 7 split into three cases; dropback volume re-adds attempts + sacks, pinned by tests 1 and 7). Invariants: view-only (`olineViewOnly` covers `olineRank`), CR-10, CR-16 hold; two `PROVISIONAL(heuristic)` tags (derivation, render); copies `sackRateOf`/`ybcPerCarryOf`/`rankTeams` have equality tests 10 and 4. Cross-repo: data side read — `aggregateWeeks` sums `TEAM_*` keys per team-game with schedule-domain `team`, `prunePlayerStats` skips `TEAM_*`; the CR-02 clause matches; backlog D-92 present, cites `b3178a1`, non-blocking. Log `.claude/reviews/popup-fixes-b-oline-rank.implementation-reviewer.md`.
+- Fix-pass re-review, light (sonnet) on `b0fb858..3d6965e`: no flags. Log `.claude/reviews/popup-fixes-b-oline-rank.fixpass1.implementation-reviewer.md`.
+- Checks: at `b0fb858` (Session 1) npm test 220 files / 3977 pass · lint 0 · build clean apart from the pre-existing > 500 kB chunk warning · `PROVISIONAL(` 69 → 71; at `3d6965e` (fix-applier) 220 / 3978 pass, lint 0, build clean; Session 1 re-ran `DepthChart.test.jsx` at `3d6965e`: 19/19. Cross-repo index 13,859 / 14,200 bytes.
+- Tests: 1–10 per the task file, each seen red by Session 2 with its named mutation; test 7b used a substitute red (return null for a team without a row — the task file named none for that case; it triggers the same missing-team defect). FP1 test seen red under its named mutation (the existing under-floor render test also went red, as expected), then restored.
+- Smoke (Session 2 at `b3178a1`, 2026 so far): CLE pass pro 31st of 32 · 11.1% sacked, run block 24th · 2.25 yds before contact; DAL 2nd · 3.9%, 8th · 2.71; Prescott's pop-up Team tab shows the DAL line; popover opens and reads as a proxy on the team page, in the pop-up and at 375 px; 375 px wraps without page overflow. Session 1 recomputed CLE and DAL from served `nfl/season-totals/2026.json` `TEAM_*` rows: identical. FP1 changed no rendered output: no re-smoke.
