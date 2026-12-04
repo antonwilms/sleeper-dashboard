@@ -122,3 +122,23 @@ Log `.claude/reviews/popup-fixes-a-layout.plan-reviewer.md`. Flags and triage:
 Depth confirmed light; no fix adds a full trigger.
 
 Approved by Anton 2026-12-04 (plan as reviewed).
+
+## Fix pass 1 (Session 1, from implementation-reviewer on `6d94ef2..1b6ea36`)
+
+Review log `.claude/reviews/popup-fixes-a-layout.implementation-reviewer.md`. Three [fidelity] flags; all seven declared deviations judged justified (accepted). Change exactly this, nothing else:
+
+1. `src/components/dp/OverviewPerformance.jsx:191` — `2xl:grid-cols-[3fr_2fr]` → `2xl:grid-cols-[2fr_1fr]`. Reason: at 1536 px the chart column is 585 px against the SVG's 600 px floor (sideways scrollbar); two-thirds gives ≈ 650 px, SVG text ≈ 13.2 px. Leave the SVG's `min-w-[600px]`, `viewBox`, font sizes and the strip's `2xl:min-w-0` alone.
+2. `src/components/dp/OverviewPerformance.jsx:64` — `dpwide:max-w-[960px]` → `dpwide:max-w-[760px]`. Reason: 960 lets 13 px SVG text render at up to 19.5 px between 1180 and 1535 px; 760 caps it at ≈ 15.4 px. `docs/ui.md`: the Overview sentence that names 960 px → 760 px (same wording otherwise).
+3. `src/components/dp/DefinitionPopover.jsx:102` — `MICRO_LABEL` → `` `${MICRO_CHIP} tracking-[0.06em]` `` (import `MICRO_CHIP`; drop the `MICRO_LABEL` import if unused). Reason: `MICRO_LABEL` uppercases the reader-facing `10th → 90th` range text in every popover app-wide. Size stays 11 px, case as data.
+
+Tests: no new test (layout and case; `popupTypeFloor.test.js` still covers the size, and must stay green). Run the done-definition (test, lint, build). Smoke from `.claude/launch.json`: pop-up Overview at 1536 px (no scrollbar under the season chart) and 1280 px (chart text not oversized); one definition popover with a percentile range (e.g. a fact-strip label) shows `10th → 90th` in normal case. Commit on `main`, stage by path, do not push.
+
+## Verification
+
+- Implementation: `1b6ea36` (Session 2, sonnet). Fix pass 1: `dc5eb05` (fix-applier, sonnet).
+- implementation-reviewer, light (sonnet) on `6d94ef2..1b6ea36`: 3 flags, all [fidelity] — season chart 585 px vs its 600 px floor at 1536 px (scrollbar) → fixed (FP1: `2xl:grid-cols-[2fr_1fr]`); SVG text up to 19.5 px between 1180–1535 px → fixed (FP1: chart cap 760 px); `MICRO_LABEL` uppercased the popover percentile caption → fixed (FP1: `MICRO_CHIP`). Scope: all 24 paths in the task file. Seven declared deviations judged justified and accepted (field `safe center`; 2 px padding/negative margin and scrimmage line `top-[24px]`; 160 px skill-slot cap; 384 px OL cap; 960→760 cap from `dpwide`; padded two-column Usage/Environment row; depth test 16 renamed). Log `.claude/reviews/popup-fixes-a-layout.implementation-reviewer.md`.
+- Fix-pass re-review, light (sonnet) on `1b6ea36..dc5eb05`: no flags. Log `.claude/reviews/popup-fixes-a-layout.fixpass1.implementation-reviewer.md`.
+- Checks: at `1b6ea36` (Session 1) npm test 219 files / 3966 pass · lint 0 · build clean apart from the pre-existing > 500 kB chunk warning; at `dc5eb05` (fix-applier) the same. `PROVISIONAL(` count 69 before and after.
+- Tests new/changed, each seen red by Session 2: `popupTypeFloor.test.js` (red: `FactStrip` label back to 11 px; chart `fontSize` 11; substitute red for the single-definition assertion — a second `MICRO_LABEL` in `cells.jsx`, which is the defect it names); `OffenceFormation.test.jsx` (red: fallback id `'1'`; always `null`); depth test 16 subject card only (red: `subject || true`).
+- Smoke, Session 2 at `1b6ea36`: pop-up 1843×1037 at 1920, 1475×829 at 1536, 1229×768 at 1280, 864×864 at 900, full-screen at 375, no page side-scroll; from 1536 chart beside strip and Usage beside Environment; formation compact and centred from 1180, stacked at 900/375; ATL 4 OL photos + 1 placeholder, DET 5 placeholders; team page field scrolls inside its card at 1180 (61 px) and 1240 (1 px), not at 1300. Session 1 re-smoke after FP1 at `dc5eb05` (Jaxon Smith-Njigba): 1536 px chart 650 px, no scroll; 1280 px chart 760 px, label text ≈ 15.4 px; no console errors captured. The percentile caption FP1 changed renders nowhere today (no caller passes `percentiles`); verified in source.
+- For Anton's visual judgement (not flags): team-page cards at 120–135 px wrap the rank line and "Zaccheaus" slightly overflows its name box; Team tab at 375 px Environment rows scroll sideways 34 px (fixed widths untouched here, likely pre-existing).
