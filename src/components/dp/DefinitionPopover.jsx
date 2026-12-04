@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CoveragePips } from './CoveragePips'
-import { MICRO_LABEL } from './typeScale'
+import { MICRO_CHIP } from './typeScale'
 
 // dp-v2 Slice 1. Click, never hover — a hover-only trigger fails touch and keyboard both.
 // Only one popover open at a time is owned with local state per instance plus a click-outside
@@ -99,7 +99,7 @@ export function DefinitionPopover({ term, scope, gloss, percentiles, band, span,
               <div className="mt-1 text-dp-text-3 text-xs">
                 {subjectPct != null && `subject at p${subjectPct}`}
               </div>
-              <div className={`${MICRO_LABEL} text-dp-muted-3 mt-1`}>
+              <div className={`${MICRO_CHIP} tracking-[0.06em] text-dp-muted-3 mt-1`}>
                 LEAGUE 10th → 90th · RAW VALUE, NOT RANK
               </div>
             </div>

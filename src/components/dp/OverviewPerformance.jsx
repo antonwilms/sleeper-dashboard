@@ -61,7 +61,7 @@ function SeasonChart({ position, series }) {
   const line = runs(series.map((s, i) => (Number.isFinite(s.fpg) ? { x: x(i), y: y(s.fpg) } : null)))
 
   return (
-    <div className="overflow-x-auto dpwide:max-w-[960px]">
+    <div className="overflow-x-auto dpwide:max-w-[760px]">
       <svg data-testid="perf-chart" viewBox="0 0 640 236" className="w-full min-w-[600px]">
         {series.map((s, i) => (
           <g
@@ -188,7 +188,7 @@ function WeeklyStripBlock({ position, strip, stripSeason, stripLabel }) {
 export function OverviewPerformance({ position, series, strip, stripSeason, stripLabel }) {
   return (
     // From 2xl the season chart and the by-week strip sit side by side.
-    <div className={strip != null ? '2xl:grid 2xl:grid-cols-[3fr_2fr] 2xl:gap-6 2xl:items-start' : undefined}>
+    <div className={strip != null ? '2xl:grid 2xl:grid-cols-[2fr_1fr] 2xl:gap-6 2xl:items-start' : undefined}>
       <div className="min-w-0">
         <CardHead title="Performance" caption={`points per game against the ${position} tiers of each season`} />
         {series.length === 0 ? noHistory() : <SeasonChart position={position} series={series} />}
