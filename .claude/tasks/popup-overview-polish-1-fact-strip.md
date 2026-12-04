@@ -201,6 +201,7 @@ None created. DC7 removes the one copy this slice would otherwise have made (`ST
 - per-season `<title>` hover;
 - removing `perf-strip-caption`, with the legend possibly moving to the card head;
 - checking the `dpwide` and `2xl` layouts.
+- **Added by Anton 2026-12-05, after slice 1 sign-off:** move the Overview Usage card's position ranks (`dp/OverviewUsage.jsx`, e.g. `RB1`/`RB16` beside each value, today `dp-up` sky blue) onto the shared tier scale, the same way as the fact strip's rank text. After slice 2, no ranking in the pop-up stays sky blue.
 
 ## Plan review
 
