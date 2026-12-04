@@ -169,3 +169,5 @@ Done-definition: `npm test` (`docsAvailabilityClaims.test.js` among them), `npm 
 - Smoke (Session 2, preview, in season, week 13, at `6e046b8`): Jaxon Smith-Njigba — three cards, WR1/2/3 tier labels, `'26 so far`, "9 of 11 games as a top-12 WR", live `/g` equals the rail; every Window option leaves the cards identical while the fact strip's FP/G changes; Josh Allen sack-rate mini; DK Metcalf team line SEA→PIT; compare order and divider; 375 px: no page side-scroll, chart/strip/heatmap scroll inside their cards, minis wrap; no console errors captured. Not checked in the app: a kicker pop-up (no K has a player row; test covers it) and a past-season strip (in season; `weeklyStripFromCareer` returned `ok` on live 2025 data). FP1 changed no rendered output: no re-smoke.
 - Open question 1 settled by data: 2025 QB/RB/WR/TE rows not `league_exact` = 0 (0 in every season 2012–2025), so the off-season strip does not degrade in practice.
 - For Anton's visual judgement (Session 2): tier dashed lines and the POS2/POS3 shading are very faint on the dark card; tier labels sit a little apart from the chart's right edge.
+
+Signed off by Anton 2026-12-04
