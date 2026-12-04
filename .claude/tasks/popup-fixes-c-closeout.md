@@ -112,3 +112,12 @@ Flag [untested]: DC4's wrapper `title` branches (`OffenceFormation.jsx` `OlBlock
 - unmapped without `espnId` (the 7a "No Id" lineman) → `title` exactly `No photo: this lineman's id has no Sleeper match`;
 - mapped (the RT `9001` lineman) and an empty slot (a slot with `[]`) → no `title` attribute.
 Fails if the two unmapped texts are swapped, or a mapped/empty card gets a title. Red: swap the two strings in `photoTitle` → fails; restore. Leave all source, other tests and docs untouched. Commit as "Pop-up fixes C fix pass 1: test the lineman photo hover text"; run `npm test`, `npm run lint`.
+
+## Verification
+
+- Implementation: `acfd6ef` (Session 2, sonnet). Fix pass 1: `f6c61f4` (fix-applier, sonnet; test only).
+- implementation-reviewer, full (opus, high) on `2f0a835..acfd6ef`: 1 flag — [untested] DC4's photo `title` branches had no test → fixed (FP1). Fidelity, invariants and cross-repo: no flags. Six declared deviations accepted (test 7 split 7a/7b; "No Id" lineman in the shared fixture; no `a.espncdn.com` rows in the network log, so "no 404" rests on observed loads; titles read from attributes; identity by name + team in ESPN player-page titles; dev server on 5174). Log `.claude/reviews/popup-fixes-c-closeout.implementation-reviewer.md`.
+- Fix-pass re-review, light (sonnet) on `dcea5aa..f6c61f4`: no flags. Log `.claude/reviews/popup-fixes-c-closeout.fixpass1.implementation-reviewer.md`.
+- Checks at `f6c61f4` (Session 1): npm test 221 files / 3986 pass · lint 0 · build clean apart from the pre-existing > 500 kB chunk warning · `PROVISIONAL(` 71 before and after.
+- Tests 1–8 each seen red by Session 2 under the named mutation, then restored; FP1 test seen red (strings swapped), restored.
+- Smoke (Session 2 at `acfd6ef`): DET five ESPN photos at 1440 and 375 px, names not clickable; CLE 3 ESPN + 2 Sleeper; ATL's four Sleeper photos unchanged; no console errors; DET and CLE ids match name and team on ESPN (10/10). Coverage: every team 5 of 5 — 52 Sleeper + 108 ESPN = 160/160. Long names at 1200 px stay inside 120 px cards with an ellipsis ("Zacch…"); ordinary surnames ("Robinson", "Jefferson", "Judkins") are also ellipsised there, since the name box is ~54 px — a plan consequence, for Anton's visual judgement. 375 px Environment rows: 34 px side-scroll, unchanged (accepted, Open item 1).
