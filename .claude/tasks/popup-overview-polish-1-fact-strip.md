@@ -295,6 +295,16 @@ For rank text:
 
 `FactStrip.test.jsx` stays unedited: it imports the maps, so it must stay green unchanged.
 
+**Amendment (Session 1, after the stop hook ran the suite).** The spec missed one existing assertion that pins the old colour: `src/components/dp/PlayerDetailModal.overview.test.jsx:129`, in test 8, reads `expect(screen.getByTestId('perf-week-1-bar')).toHaveClass('bg-dp-up')`.
+- Change it to `toHaveClass(TIER_BAR.top12)`.
+- Add `import { TIER_BAR } from './tierScale'` to that file's imports.
+- No other line in the file changes.
+- What it asserts: a top-12 week's bar uses the tier scale's top-12 class.
+- Defect it catches: the by-week bar not reading the tier scale.
+- Red: in `OverviewPerformance.jsx` temporarily hard-code the week bar class to `bg-dp-up` instead of `${TIER_BAR[band]}`, confirm red, then revert.
+
+`grep -rn "bg-dp-up/45\|text-dp-up-text/65\|toHaveClass('bg-dp-up" src` finds no other test site.
+
 **Docs.**
 - `docs/nav/components.md`, `dp/tierScale.js` row: after "tier colour scale", add "— steps of the league-starter percentile scale (`--color-dp-scale-*`)".
 - `docs/ui.md:319`'s by-week sentence is unchanged: it names the bands, not the colours.
