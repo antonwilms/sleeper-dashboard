@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useProfileData } from '../../context/ProfileDataContext'
 import { computeConsistency } from '../../utils/outlookConsistency'
 import { PlayerCell } from './cells'
@@ -13,21 +13,22 @@ import { PlayerDetailModal } from './PlayerDetailModal'
 
 const SUGGESTION_COUNT = 5
 
-// §4.2 — seven rows, all sourced through useProfileData() (never usePlayerProfile, which is a
-// per-playerId hook and cannot be called once per open tab). direction drives §4.1's winner
-// colouring. Every row is directional by design — see the PPG-now note below.
+// §4.2 — seven rows, facts first (Age, PPG now, Consistency), then the model's four under a Model
+// divider; all sourced through useProfileData() (never usePlayerProfile, which is a per-playerId hook and
+// cannot be called once per open tab). direction drives §4.1's winner colouring. Every row is directional
+// by design — see the PPG-now note below.
 const METRICS = [
-  { key: 'dynastyScore', label: 'Dynasty score', direction: 'higher', format: v => String(v) },
-  { key: 'ktcValue', label: 'Market value', direction: 'higher', format: v => v.toLocaleString() },
-  { key: 'age', label: 'Age', direction: 'lower', format: v => String(v) },
+  { key: 'age', group: 'facts', label: 'Age', direction: 'lower', format: v => String(v) },
   // PPG now is directional here (higher is better) even though the mock marks it directionless
   // (.dc.html:1725) — in a comparison matrix "which is producing more right now" has an answer
   // like every other row. The README's undirected case never fires in this v1; see the task
   // file §4.2.
-  { key: 'ppgNow', label: 'PPG now', direction: 'higher', format: v => v.toFixed(1) },
-  { key: 'ppgNext', label: 'PPG next', direction: 'higher', format: v => v.toFixed(1) },
-  { key: 'gamesProj', label: 'Games proj.', direction: 'higher', format: v => String(v) },
-  { key: 'consistency', label: 'Consistency', direction: 'lower', format: v => `±${v.toFixed(1)}` },
+  { key: 'ppgNow', group: 'facts', label: 'PPG now', direction: 'higher', format: v => v.toFixed(1) },
+  { key: 'consistency', group: 'facts', label: 'Consistency', direction: 'lower', format: v => `±${v.toFixed(1)}` },
+  { key: 'ppgNext', group: 'model', label: 'PPG next', direction: 'higher', format: v => v.toFixed(1) },
+  { key: 'gamesProj', group: 'model', label: 'Games proj.', direction: 'higher', format: v => String(v) },
+  { key: 'ktcValue', group: 'model', label: 'Market value', direction: 'higher', format: v => v.toLocaleString() },
+  { key: 'dynastyScore', group: 'model', label: 'Dynasty score', direction: 'higher', format: v => String(v) },
 ]
 
 function TabButton({ playerId, label, position, active, onSelect, onClose }) {
@@ -129,6 +130,7 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
       const worst = present.length ? (m.direction === 'higher' ? Math.min(...present) : Math.max(...present)) : null
       return {
         label: m.label,
+        group: m.group,
         cells: tabData.map(d => {
           const v = d.metrics[m.key]
           if (v == null) return { text: '—', cls: 'text-dp-muted' }
@@ -221,13 +223,18 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
                   </tr>
                 </thead>
                 <tbody>
-                  {compareRows.map(row => (
-                    <tr key={row.label} className="border-t border-dp-border-row">
-                      <td className="px-2.5 py-1 text-dp-muted">{row.label}</td>
-                      {row.cells.map((c, i) => (
-                        <td key={i} className={`px-2.5 py-1 text-right font-dp-mono ${c.cls}`}>{c.text}</td>
-                      ))}
-                    </tr>
+                  {compareRows.map((row, ri) => (
+                    <Fragment key={row.label}>
+                      {row.group === 'model' && compareRows[ri - 1]?.group !== 'model' && (
+                        <tr data-testid="compare-divider-model"><td colSpan={tabData.length + 1} className="px-2.5 pt-2.5 pb-1 font-dp-mono text-[10px] tracking-[0.08em] text-dp-muted-2">Model</td></tr>
+                      )}
+                      <tr className="border-t border-dp-border-row">
+                        <td className="px-2.5 py-1 text-dp-muted">{row.label}</td>
+                        {row.cells.map((c, i) => (
+                          <td key={i} className={`px-2.5 py-1 text-right font-dp-mono ${c.cls}`}>{c.text}</td>
+                        ))}
+                      </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

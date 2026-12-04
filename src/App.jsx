@@ -870,7 +870,7 @@ function App() {
     // popup-opp-before-after — view-only: the live season's season-totals, the same object Market's Model view
     // receives, for the pop-up's Opp/G before → now line. Read raw; the reader applies the usable-season gate.
     currentSeasonTotals,
-    // view-only, for the pop-up's §depth: rosters for the owner lines, and the team page's own oline load.
+    // view-only, for the pop-up's Team-tab depth chart: rosters for the owner lines, and the team page's own oline load.
     rosterTeams: leagueData?.rosterTeams ?? null,
     oline: olineLive,
     onNeedOline,

@@ -59,10 +59,13 @@ describe('PlayerDetailModal — body tabs', () => {
   it('1: every former section and figure is in exactly its tab', () => {
     renderModal()
     const places = {
-      overview: ['testid:career-chart', 'testid:rank-rail', 'text:Games played', 'testid:overview-model-link'],
+      overview: [
+        'testid:overview-performance', 'testid:overview-usage', 'testid:overview-environment',
+        'testid:rank-rail', 'text:Games played', 'testid:overview-model-link',
+      ],
       'game-log': ['text:Game log', 'text:Distribution'],
       usage: ['text:Usage & efficiency', 'testid:usage-opp-live'],
-      team: ['text:Depth chart', 'text:Environment'],
+      team: ['text:Depth chart'],
       model: [
         'testid:tile-dynasty', 'testid:tile-market', 'testid:tile-next', 'testid:tile-floor', 'testid:ceiling-floor',
         'testid:career-chart-model', 'testid:chart-bar-proj', 'text:What drives the score', 'testid:model-signals',
@@ -77,6 +80,8 @@ describe('PlayerDetailModal — body tabs', () => {
     for (const tab of Object.keys(places)) {
       openTab(tab)
       const scope = within(panel(tab))
+      // The Overview heatmap card is titled Environment too, so Team's card is counted inside Team only.
+      if (tab === 'team') expect(scope.queryAllByText('Environment').length, 'text:Environment on team').toBe(1)
       for (const [owner, keys] of Object.entries(places)) {
         for (const key of keys) {
           expect(found(scope, key).length, `${key} on ${tab}`).toBe(owner === tab ? 1 : 0)

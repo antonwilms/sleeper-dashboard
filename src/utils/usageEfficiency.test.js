@@ -7,7 +7,7 @@ vi.mock('./marketWindowStats', async orig => {
 
 import {
   METRIC_META, USAGE_GRID_ROWS, LIVE_SEASON_GAMES, liveTeamGamesCompleted, liveQualifyingGp,
-  qualifyingPool, rankInPool, buildUsageGrid,
+  qualifyingPool, rankInPool, buildUsageGrid, poolBand,
 } from './usageEfficiency'
 import { buildWindowStats } from './marketWindowStats'
 import { REG_SEASON_TEAM_GAMES } from './qbTakeover'
@@ -239,5 +239,34 @@ describe('one whole-league pass per column (U9)', () => {
 describe('copied definition (U11)', () => {
   it('U11 LIVE_SEASON_GAMES equals qbTakeover.REG_SEASON_TEAM_GAMES (the original)', () => {
     expect(LIVE_SEASON_GAMES).toBe(REG_SEASON_TEAM_GAMES)
+  })
+})
+
+describe('the usage band (popup-overview-d2b 6)', () => {
+  const values = [8, 3, 15, 1, 12, 6, 10, 2, 14, 5, 11, 4, 13, 7, 9] // 1..15
+
+  it('best and 12th-best follow the direction; the median is the middle value', () => {
+    expect(poolBand(values, { direction: 'up' })).toEqual({ best: 15, top12: 4, median: 8 })
+    expect(poolBand(values, { direction: 'down' })).toEqual({ best: 1, top12: 12, median: 8 })
+  })
+
+  it('under 12 values the band ends at the worst; an even count averages the middle two', () => {
+    expect(poolBand([5, 1, 4, 2, 3], { direction: 'up' })).toEqual({ best: 5, top12: 1, median: 3 })
+    expect(poolBand([5, 1, 4, 2, 3], { direction: 'down' })).toEqual({ best: 1, top12: 5, median: 3 })
+    expect(poolBand([1, 2, 3, 10], { direction: 'up' }).median).toBe(2.5)
+  })
+
+  it('a neutral row has a median only, and an empty pool has no band', () => {
+    expect(poolBand([1, 2, 3], { direction: 'neutral' })).toEqual({ best: null, top12: null, median: 2 })
+    expect(poolBand([], { direction: 'up' })).toBeNull()
+  })
+
+  it("a grid cell's band.best is the rank-1 player's value", () => {
+    const careerStats = { 2025: { a: row(16, { rec_tgt: 80 }), b: row(16, { rec_tgt: 60 }) } }
+    const playerMap = mapOf('WR', ['a', 'b'])
+    const a = cellOf(grid('a', 'WR', careerStats, playerMap), 'targetShare')
+    const b = cellOf(grid('b', 'WR', careerStats, playerMap), 'targetShare')
+    expect(a.rank).toBe(1)
+    expect(b.band.best).toBe(a.value)
   })
 })

@@ -9,7 +9,7 @@ import { buildUsageGrid, ROW_MIN_VOLUME } from '../../utils/usageEfficiency'
 import { METRIC_BY_ID } from '../../utils/marketMetrics'
 import { scaleCss, scaleInk, SCALE_STOPS } from '../../utils/percentileColour'
 
-// The pop-up's `§usage` body: a season grid (metric rows × the player's axis seasons, plus the live season
+// The pop-up's Usage-tab body: a season grid (metric rows × the player's axis seasons, plus the live season
 // when `liveUsable`) with the player's league rank at his position under each value and the cell coloured by
 // percentile. Values, ranks and percentiles come from usageEfficiency.buildUsageGrid; this component only
 // renders them. The role chip still runs the existing classifier over outlookUsage / outlookPositionStats.

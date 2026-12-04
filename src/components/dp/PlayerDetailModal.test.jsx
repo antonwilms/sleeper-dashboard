@@ -228,7 +228,7 @@ describe('PlayerDetailModal', () => {
     expect(screen.getAllByText('Wide Receiver One').length).toBeGreaterThan(0)
     expect(screen.getAllByText('WR').length).toBeGreaterThan(0)
     // the team text now lives inside a <Link>, so match the meta line by its full textContent
-    expect(screen.getByText((_, el) => el.className.includes('text-[13px]') && /DAL.*Age 26.*Year 6.*Owned by you/.test(el.textContent))).toBeInTheDocument()
+    expect(screen.getByText((_, el) => typeof el.className === 'string' && el.className.includes('text-[13px]') && /DAL.*Age 26.*Year 6.*Owned by you/.test(el.textContent))).toBeInTheDocument()
   })
 
   it('renders the four tiles with real values', () => {
@@ -572,7 +572,7 @@ describe('PlayerDetailModal — team link', () => {
     for (const team of [null, 'FA']) {
       renderModal('p1', withTeam(team))
       expect(screen.queryByTestId('popup-team-link')).toBeNull()
-      const meta = screen.getByText((_, el) => el.className.includes('text-[13px]') && el.className.includes('text-dp-muted') && el.textContent.includes(' · '))
+      const meta = screen.getByText((_, el) => typeof el.className === 'string' && el.className.includes('text-[13px]') && el.className.includes('text-dp-muted') && el.textContent.includes(' · '))
       expect(meta.textContent.split(' · ')).toContain('FA')
       cleanup()
     }

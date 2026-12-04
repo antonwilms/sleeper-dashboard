@@ -19,6 +19,8 @@
 // two SUMS (pointsScored − pointsAllowed) over one denominator, never two rounded per-game values.
 // All three are null unless EVERY REG game row carries the field (see sumRegDef).
 
+import { GLOSSARY } from './metricGlossary'
+
 const OFF_SUM_FIELDS = [
   'plays', 'passPlays', 'proeXpassSum', 'proePlays', 'neutralSeconds', 'neutralGaps',
   'successes', 'successPlays', 'rzTdTrips', 'rzTrips',
@@ -96,6 +98,34 @@ export function computeTeamSeasonMetrics(games) {
 // below (dp-v2 Slice 5c) — this list carries `successRate` (not a Market filter) and lacks
 // `epaPerPlay` (which is one). Do not reconcile the two into a single list.
 export const SERIES_METRICS = ['proe', 'pace', 'successRate', 'rzTdRate']
+
+// label and note come from metricGlossary.js; mode/format/field stay here.
+const g = gid => ({ glossaryId: gid, label: GLOSSARY[gid].label, note: GLOSSARY[gid].definition })
+
+// The series metrics' labels and formats, shared by the pop-up's Team-tab Environment card and the
+// Overview heatmap.
+export const SERIES_METRIC_META = {
+  proe: {
+    ...g('proe'), mode: 'signed',
+    format: v => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`,
+    field: '(off.passPlays ÷ off.plays) − (off.proeXpassSum ÷ off.proePlays)',
+  },
+  pace: {
+    ...g('pace'), mode: 'scaled', domain: null,
+    format: v => `${v.toFixed(1)}s`,
+    field: 'Σ off.neutralSeconds ÷ Σ off.neutralGaps',
+  },
+  successRate: {
+    ...g('successRate'), mode: 'scaled', domain: [0, 1],
+    format: v => `${(v * 100).toFixed(1)}%`,
+    field: 'off.successes ÷ off.successPlays',
+  },
+  rzTdRate: {
+    ...g('rzTdRate'), mode: 'scaled', domain: [0, 1],
+    format: v => `${(v * 100).toFixed(1)}%`,
+    field: 'off.rzTdTrips ÷ off.rzTrips',
+  },
+}
 
 // Market's four environment filters (dp-v2 Slice 5c — Team PROE/pace/off. EPA-play/RZ TD rate).
 // Deliberately DIFFERENT from SERIES_METRICS above, not a subset/superset relationship worth

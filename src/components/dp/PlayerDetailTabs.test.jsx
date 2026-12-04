@@ -246,10 +246,16 @@ describe('compare matrix', () => {
     expect(cells[1].textContent).toBe('14')
   })
 
-  it('renders exactly seven rows (no Risk row)', () => {
+  it('14: seven rows, facts first, a Model divider before the model\'s four (no Risk row)', () => {
     renderTabs({ tabs: ['p1', 'p2'], activeTab: 'p1' })
-    const labels = ['Dynasty score', 'Market value', 'Age', 'PPG now', 'PPG next', 'Games proj.', 'Consistency']
-    for (const label of labels) expect(screen.getByText(label)).toBeInTheDocument()
+    const table = screen.getByText('COMPARE').closest('table')
+    const metricRows = [...table.querySelectorAll('tbody tr:not([data-testid="compare-divider-model"])')]
+    expect(metricRows.map(r => r.querySelector('td').textContent))
+      .toEqual(['Age', 'PPG now', 'Consistency', 'PPG next', 'Games proj.', 'Market value', 'Dynasty score'])
+    const divider = screen.getByTestId('compare-divider-model')
+    expect(divider.textContent).toBe('Model')
+    expect(divider.previousElementSibling.querySelector('td').textContent).toBe('Consistency')
+    expect(divider.nextElementSibling.querySelector('td').textContent).toBe('PPG next')
     expect(screen.queryByText('Risk')).not.toBeInTheDocument()
   })
 })

@@ -4,34 +4,7 @@ import { DefinitionPopover } from './DefinitionPopover'
 import { DegradedBlock } from './DegradedBlock'
 import { getTeamSeasonRows } from '../../api/teamContext'
 import { resolvePlayerTeam } from '../../utils/playerTeam'
-import { GLOSSARY } from '../../utils/metricGlossary'
-import { computeTeamSeasonMetrics, computeLeagueStanding, ordinal, SERIES_METRICS } from '../../utils/environment'
-
-// label and note come from metricGlossary.js; mode/format/field stay here.
-const g = gid => ({ glossaryId: gid, label: GLOSSARY[gid].label, note: GLOSSARY[gid].definition })
-
-const METRIC_META = {
-  proe: {
-    ...g('proe'), mode: 'signed',
-    format: v => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`,
-    field: '(off.passPlays ÷ off.plays) − (off.proeXpassSum ÷ off.proePlays)',
-  },
-  pace: {
-    ...g('pace'), mode: 'scaled', domain: null,
-    format: v => `${v.toFixed(1)}s`,
-    field: 'Σ off.neutralSeconds ÷ Σ off.neutralGaps',
-  },
-  successRate: {
-    ...g('successRate'), mode: 'scaled', domain: [0, 1],
-    format: v => `${(v * 100).toFixed(1)}%`,
-    field: 'off.successes ÷ off.successPlays',
-  },
-  rzTdRate: {
-    ...g('rzTdRate'), mode: 'scaled', domain: [0, 1],
-    format: v => `${(v * 100).toFixed(1)}%`,
-    field: 'off.rzTdTrips ÷ off.rzTrips',
-  },
-}
+import { computeTeamSeasonMetrics, computeLeagueStanding, ordinal, SERIES_METRICS, SERIES_METRIC_META } from '../../utils/environment'
 
 function fmtEpa(v) {
   return v != null ? `${v >= 0 ? '+' : ''}${v.toFixed(3)}` : '—'
@@ -82,7 +55,7 @@ export function EnvironmentSection({ careerStats, teamContextByYear, playerId, e
       const loaded = teamContextByYear?.[latest.season]
       if (loaded?.complete) standing = computeLeagueStanding(loaded, id, latest.team)
     }
-    return { id, meta: METRIC_META[id], values, latest, ...standing }
+    return { id, meta: SERIES_METRIC_META[id], values, latest, ...standing }
   })
 
   // Splits block (§4.4) — current season only: the newest season with a resolved team AND

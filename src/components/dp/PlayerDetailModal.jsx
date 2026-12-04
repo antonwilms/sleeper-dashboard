@@ -8,7 +8,13 @@ import { buildSeasonPositionRanks, computeCeilingFloor } from '../../utils/seaso
 import { computeDynastySignalBadges } from '../../utils/dynastySignalBadges'
 import { seasonPhase } from '../../utils/seasonPhase'
 import { liveSeasonLines } from '../../utils/liveSeasonLog'
-import { rankDual, seasonLinesFromCareer, buildRankPeers, PPG_RANK_MIN_GAMES } from '../../utils/weeklyRanks'
+import { rankDual, seasonLinesFromCareer, buildRankPeers, PPG_RANK_MIN_GAMES, OVERALL_POSITIONS } from '../../utils/weeklyRanks'
+import { buildRegWeekIndex } from '../../utils/weeklySchedule'
+import { buildPerformanceSeries, weeklyStripFromCareer, weeklyStripFromLive } from '../../utils/overviewPerformance'
+import { USAGE_GRID_ROWS } from '../../utils/usageEfficiency'
+import { OverviewPerformance } from './OverviewPerformance'
+import { OverviewUsage } from './OverviewUsage'
+import { OverviewEnvironment } from './OverviewEnvironment'
 import { RankPair, RANK_PAIR_TITLE } from './RankPair'
 import { GameLogSection, LiveGameLogSection } from './GameLogSection'
 import { DistributionSection } from './DistributionSection'
@@ -129,7 +135,7 @@ function IdentityRow({ playerId, player, ownerLabel, windows, activeWindow, onWi
   )
 }
 
-// The career per-game bar chart: Overview draws the seasons, Model adds the projection bar.
+// The Model tab's career per-game bar chart: the seasons plus the projection bar.
 function CareerPpgChart({ testId, title, caption, bars }) {
   const maxBarValue = Math.max(1, ...bars.map(b => b.value))
   return (
@@ -165,6 +171,8 @@ function CareerPpgChart({ testId, title, caption, bars }) {
 // tab strip live in the shell, src/components/dp/PlayerDetailTabs.jsx, which renders this component
 // for whichever player tab is active and holds the selected body tab (`bodyTab`/`onBodyTabChange`;
 // uncontrolled without them). onCompare opens the shell's "+ Add player to compare" dropdown.
+// Overview = Performance, Usage and Environment over the player's history, beside the rail; the header's
+// Window select scopes the fact strip only.
 export function PlayerDetailModal({
   playerId, myTeamName, onCompare = () => {}, onNavigateAway = () => {}, onOpenPlayerDetail = () => {},
   bodyTab, onBodyTabChange,
@@ -299,6 +307,42 @@ export function PlayerDetailModal({
     () => Object.keys(careerStats ?? {}).map(Number).sort().slice(-5),
     [careerStats]
   )
+
+  // Overview Performance. This season follows the rank rail beside it (in-season layout + loaded weekly
+  // rows), not the season-totals file, so the chart and the rail never disagree about a live rank.
+  const liveOn = inSeasonLayout && liveReady && liveSeason === phase.liveSeason
+  const perfSeries = useMemo(() => {
+    // Live rows are skill positions only, so a K/DEF gets no live column.
+    const live = liveOn && OVERALL_POSITIONS.includes(player.position)
+      ? {
+        season: phase.liveSeason,
+        label: phase.liveSeasonComplete ? String(phase.liveSeason) : `'${String(phase.liveSeason).slice(-2)} so far`,
+        lines: liveLines, ranks: liveRanks,
+      }
+      : null
+    return buildPerformanceSeries({ careerStats, playersMap, playerId, position: player.position, axisSeasons, live })
+  }, [liveOn, phase, liveLines, liveRanks, careerStats, playersMap, playerId, player.position, axisSeasons])
+  const perfStrip = useMemo(() => {
+    if (!OVERALL_POSITIONS.includes(player.position)) return { strip: { status: 'positions' }, season: null }
+    if (inSeasonLayout) {
+      const season = phase.liveSeason
+      if (!liveOn) return { strip: { status: 'not-loaded' }, season }
+      const schedule = nflScheduleByYear?.[season]?.complete ? nflScheduleByYear[season] : null
+      const strip = weeklyStripFromLive({
+        weeklyResult: liveWeeklyRows, scheduleIndex: buildRegWeekIndex(schedule), playersMap, playerId,
+        position: player.position, playerTeam: player.team, scoringSettings,
+        completedWeeks: phase.completedWeeks, regularWeeks: phase.regularWeeks,
+      })
+      return { strip, season }
+    }
+    const season = axisSeasons.at(-1)
+    if (season == null) return { strip: null, season: null }
+    const strip = weeklyStripFromCareer({
+      season, seasonRows: careerStats[season], playersMap, playerId, position: player.position,
+    })
+    return { strip, season }
+  }, [inSeasonLayout, liveOn, phase, liveWeeklyRows, nflScheduleByYear, scoringSettings, careerStats, playersMap,
+    playerId, player.position, player.team, axisSeasons])
 
   // "Current season PPG" for the Next-season delta — the most recent season already returned by
   // the hook's own careerHistory, not a new field. null (not 0) when the player has no games
@@ -466,8 +510,6 @@ export function PlayerDetailModal({
     : ownership === myTeamName ? 'Owned by you'
     : `Owned by ${ownership}`
 
-  const overviewBars = chartBars.filter(b => b.kind !== 'projection')
-
   const tiles = [
     {
       key: 'dynasty',
@@ -583,12 +625,41 @@ export function PlayerDetailModal({
         <div role="tabpanel" data-testid="body-panel-overview" className="md:flex-1 md:min-h-0 md:overflow-y-auto dpwide:overflow-hidden flex flex-col dpwide:flex-row">
           <div data-testid="overview-main" className="flex-1 min-w-0 dpwide:overflow-y-auto pt-5">
             <div className="px-7 pb-6">
-              <CareerPpgChart
-                testId="career-chart"
-                title="Career PPG"
-                caption={`career avg ${careerAvgPPG.toFixed(1)}`}
-                bars={overviewBars}
-              />
+              <div data-testid="overview-performance" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+                <OverviewPerformance
+                  position={player.position}
+                  series={perfSeries}
+                  strip={perfStrip.strip}
+                  stripSeason={perfStrip.season}
+                  stripLabel={perfStrip.season == null ? null : String(perfStrip.season)}
+                />
+              </div>
+            </div>
+            {USAGE_GRID_ROWS[player.position] && (
+              <div className="px-7 pb-6">
+                <div data-testid="overview-usage" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+                  <OverviewUsage
+                    careerStats={careerStats}
+                    playersMap={playersMap}
+                    playerId={playerId}
+                    position={player.position}
+                    axisSeasons={axisSeasons}
+                    gameLogsByYear={gameLogsByYear}
+                    currentSeasonTotals={currentSeasonTotals}
+                    liveUsable={liveUsable}
+                  />
+                </div>
+              </div>
+            )}
+            <div className="px-7 pb-6">
+              <div data-testid="overview-environment" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+                <OverviewEnvironment
+                  careerStats={careerStats}
+                  teamContextByYear={teamContextByYear}
+                  playerId={playerId}
+                  envAxisSeasons={envAxisSeasons}
+                />
+              </div>
             </div>
           </div>
 

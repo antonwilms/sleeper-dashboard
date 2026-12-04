@@ -1,4 +1,4 @@
-// View-only, pure. The pop-up's `§usage` season grid (usage-efficiency-redesign): one row per metric,
+// View-only, pure. The pop-up's Usage-tab season grid (and the Overview's usage minis) (usage-efficiency-redesign): one row per metric,
 // one column per axis season plus the live season, each cell a value, the player's rank at his position
 // and the percentile that colours it. Values come from marketWindowStats.buildWindowStats — one
 // whole-league pass per column, read by every row — so the numbers match Market's. Never feeds
@@ -260,13 +260,26 @@ export function rankInPool(value, poolValues, { ascending }) {
   return { rank: 1 + better, of: poolValues.length, percentile: p == null ? null : (ascending ? 1 - p : p) }
 }
 
+// The Overview usage mini's reference band over a row's ranked pool: the best value, the 12th-best (the
+// worst when fewer than 12) and the median. A `neutral` row (aDOT — a style) has a median only.
+export function poolBand(poolValues, { direction }) {
+  if (!poolValues || poolValues.length === 0) return null
+  const ascending = [...poolValues].sort((a, b) => a - b)
+  const mid = Math.floor(ascending.length / 2)
+  const median = ascending.length % 2 === 0 ? (ascending[mid - 1] + ascending[mid]) / 2 : ascending[mid]
+  if (direction === 'neutral') return { best: null, top12: null, median }
+  const betterFirst = direction === 'down' ? ascending : [...ascending].reverse()
+  return { best: betterFirst[0], top12: betterFirst[Math.min(12, betterFirst.length) - 1], median }
+}
+
 /**
  * The season grid. One buildWindowStats call per column; every row, the player's value and the pool's
  * values read the same Map.
  * @returns {{
  *   columns: Array<{ season:number, kind:'season'|'live', minGp:number, teamGames:number|null, poolSize:number }>,
  *   rows: Array<{ id:string, meta:object, direction:string, cells: Array<{ season:number, value:number|null,
- *     gp:number, qualified:boolean, lowVolume:boolean, rank:number|null, of:number|null, percentile:number|null }> }>
+ *     gp:number, qualified:boolean, lowVolume:boolean, rank:number|null, of:number|null, percentile:number|null,
+ *     band:{ best:number|null, top12:number|null, median:number }|null }> }>
  * }}
  */
 export function buildUsageGrid({
@@ -310,6 +323,8 @@ export function buildUsageGrid({
       row.cells.push({
         season, value, gp, qualified, lowVolume,
         rank: ranked?.rank ?? null, of: ranked?.of ?? null, percentile: ranked?.percentile ?? null,
+        // On every cell, ranked or not: the pool exists regardless of the player.
+        band: poolBand(poolValues, { direction: row.direction }),
       })
     }
     return { ...col, poolSize: pool.length }

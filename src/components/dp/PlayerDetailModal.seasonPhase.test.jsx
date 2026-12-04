@@ -137,10 +137,11 @@ describe('PlayerDetailModal — season-phase header (P5c)', () => {
   })
 
   it('S-3: the so-far bar is the only "latest" bar; the 2025 bar is historical', () => {
-    renderModal('wr1', { seasonProjections: { wr1: { projectedPPG: 17, projectedGames: 17 } } })
-    const liveBar = screen.getByText("'26 so far").parentElement.querySelector('div')
+    renderOn('model', 'wr1', { seasonProjections: { wr1: { projectedPPG: 17, projectedGames: 17 } } })
+    const chart = within(screen.getByTestId('career-chart-model'))
+    const liveBar = chart.getByText("'26 so far").parentElement.querySelector('div')
     expect(liveBar.className).toContain('bg-dp-up')
-    const label2025 = screen.getAllByText('2025').find(el => el.tagName === 'SPAN' && !el.closest('[data-testid="ceiling-floor"]'))
+    const label2025 = chart.getByText('2025')
     expect(label2025.parentElement.querySelector('div').className).not.toContain('bg-dp-up')
   })
 
