@@ -194,7 +194,7 @@ export function buildOlSlots(state, index, playersMap) {
   for (const s of OL_SLOTS) slots[s] = []
   const other = []
   for (const e of state?.ol ?? []) {
-    const oe = { name: e.name, rank: e.rank, slot: e.slot, sleeperId: resolveOlSleeperId(e, index, playersMap) }
+    const oe = { name: e.name, rank: e.rank, slot: e.slot, sleeperId: resolveOlSleeperId(e, index, playersMap), espnId: idKey(e.espnId) }
     if (Object.prototype.hasOwnProperty.call(slots, e.slot)) slots[e.slot].push(oe)
     else other.push(oe)
   }

@@ -1,4 +1,4 @@
-import { PlayerHeadshot } from '../dp/SleeperImages'
+import { EspnHeadshot, PlayerHeadshot } from '../dp/SleeperImages'
 import { DefinitionPopover } from '../dp/DefinitionPopover'
 import { ordinal } from '../../utils/environment'
 import { GLOSSARY } from '../../utils/metricGlossary'
@@ -9,8 +9,8 @@ import { MICRO_LABEL, RANK_TEXT } from '../dp/typeScale'
 // The offence formation, shared by the team page and the pop-up (rendered only by
 // teams/DepthChart.jsx). One DOM: CSS grid areas (.dc-formation, src/index.css) make it a stacked
 // list by position below 1180px (dpwide) and the field from there. Skill starters are cards, linemen
-// small cards (a photo only when the lineman's id resolves to a Sleeper player). Under the linemen,
-// the team's line rank (utils/olineRank.js). View-only.
+// small cards (a Sleeper photo when the lineman's id resolves, else his ESPN photo by `espnId`, else
+// a placeholder). Under the linemen, the team's line rank (utils/olineRank.js). View-only.
 
 const OL_SLOTS = ['LT', 'LG', 'C', 'RG', 'RT']
 const SLOT_AREAS = [['LWR', 'lwr'], ['SWR', 'swr'], ['RWR', 'rwr'], ['TE', 'te'], ['QB', 'qb'], ['RB', 'rb']]
@@ -51,9 +51,9 @@ function Starter({ entry, fact, owner, ownersKnown, myTeamName, subject, onOpen,
       >
         <div className="flex items-center gap-2">
           <PlayerHeadshot playerId={entry.id} sizeClass="w-9 h-9" shapeClass="rounded-[8px]" />
-          <div className="min-w-0 break-words">
-            <NameButton id={entry.id} onOpen={onOpen} testId={`dc-player-${entry.id}`} className="text-[13px] font-semibold text-dp-text">
-              {entry.name}
+          <div className="min-w-0">
+            <NameButton id={entry.id} onOpen={onOpen} testId={`dc-player-${entry.id}`} title={entry.name} className="max-w-full align-top text-[13px] font-semibold text-dp-text">
+              <span className="block overflow-hidden text-ellipsis">{entry.name}</span>
             </NameButton>
             {short && (
               <span
@@ -122,10 +122,17 @@ function SlotBlock({ code, area, entries, facts, owners, ownersKnown, myTeamName
 function OlBlock({ slot, entry, onOpen }) {
   const lastName = entry ? olLastName(entry.name) : null
   const unmapped = entry != null && !entry.sleeperId
+  const photoTitle = !unmapped
+    ? undefined
+    : entry.espnId
+      ? 'Photo from ESPN. No Sleeper match, so the name opens no profile'
+      : "No photo: this lineman's id has no Sleeper match"
   return (
     <div data-testid={`dc-slot-${slot}`} className="w-[72px] flex flex-col items-center gap-1 rounded-[8px] border border-dp-border bg-dp-card px-1 pt-1.5 pb-1 text-center">
-      <span className="flex shrink-0" title={unmapped ? "No Sleeper photo: this lineman's id has no Sleeper match" : undefined}>
-        <PlayerHeadshot playerId={entry?.sleeperId ?? null} sizeClass="w-8 h-8" shapeClass="rounded-[6px]" />
+      <span className="flex shrink-0" title={photoTitle}>
+        {entry?.sleeperId
+          ? <PlayerHeadshot playerId={entry.sleeperId} sizeClass="w-8 h-8" shapeClass="rounded-[6px]" />
+          : <EspnHeadshot espnId={entry?.espnId ?? null} sizeClass="w-8 h-8" shapeClass="rounded-[6px]" />}
       </span>
       {!entry ? (
         <span className="text-xs text-dp-text">—</span>

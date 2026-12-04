@@ -56,12 +56,14 @@ describe('oline', () => {
   it('6: OL slots come from oline ranks, sorted by rank', () => {
     const state = { ol: [
       { slot: 'LT', rank: 2, name: 'Second Tackle' },
-      { slot: 'LT', rank: 1, name: 'First Tackle' },
+      { slot: 'LT', rank: 1, name: 'First Tackle', espnId: ' 4373825 ' },
       { slot: 'ZZ', rank: 1, name: 'Odd Slot' },
     ] }
     const r = buildOlSlots(state, buildOlIdIndex({}), {})
     expect(r.slots.LT.map(e => e.name)).toEqual(['First Tackle', 'Second Tackle'])
     expect(r.other.map(e => e.name)).toEqual(['Odd Slot'])
+    expect(r.slots.LT[0].espnId).toBe('4373825')
+    expect(r.slots.LT[1].espnId).toBeNull()
     expect(buildOlSlots(null, buildOlIdIndex({}), {}).slots.LT).toEqual([])
   })
   it('7: OL id join guards', () => {

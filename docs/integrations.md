@@ -384,7 +384,14 @@ The enrichment overlay is a separate layer of hand-curated data (coaching change
 - **Loaded by the browser as `<img>`** (`dp/SleeperImages.jsx`) — no fetch, no app cache, no `cache.js` entry; the CDN's own cache headers apply.
 - **No referrer, no CORS mode:** `referrerPolicy="no-referrer"` and no `crossOrigin` attribute — the CDN sends no `access-control-allow-origin` header, so a CORS-mode request would fail for every image.
 - **Fallback:** a non-numeric id, a DEF team-code id, an unlisted team code, or a CDN 403/404 renders the fallback — a same-size neutral placeholder for a headshot (or the caller's `fallback` node), nothing for a logo.
-- **Content-Security-Policy:** if one is ever added, `img-src` must include `https://sleepercdn.com` (the `TopBar` avatar already depends on it too).
+- **Content-Security-Policy:** if one is ever added, `img-src` must include `https://sleepercdn.com` (the `TopBar` avatar already depends on it too) and `https://a.espncdn.com`.
+
+### ESPN headshot CDN (`https://a.espncdn.com`)
+
+- **One URL pattern**, built only by `src/utils/espnImages.js`: `/combiner/i?img=/i/headshots/nfl/players/full/<all-digit ESPN id>.png&w=96&h=70` (the resized form of the full headshot). The id is the oline `espnId` (CR-35).
+- **Used only** for an offensive lineman whose nflverse id has no Sleeper match; a resolved lineman keeps the Sleeper photo.
+- **Loaded by the browser as `<img>`** through `dp/SleeperImages.jsx` `EspnHeadshot`, with the same rules as the Sleeper images: no referrer, no `crossOrigin`, lazy, no fetch and no app cache.
+- **Fallback:** a missing or non-digit id builds no URL; an unknown id 404s; both render the same neutral placeholder.
 
 ### `src/api/dataStore.js`
 

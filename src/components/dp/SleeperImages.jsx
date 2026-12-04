@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { playerHeadshotUrl, teamLogoUrl } from '../../utils/sleeperImages'
+import { espnHeadshotUrl } from '../../utils/espnImages'
 
-// Sleeper CDN images with a graceful fallback (in-season notes P7 — sleeper-images.md).
-// PlayerHeadshot renders a player's Sleeper photo; TeamLogo renders a team's Sleeper logo. URLs come
-// only from src/utils/sleeperImages.js — no surface builds a sleepercdn.com URL itself.
+// Sleeper CDN images plus the ESPN lineman headshot, with a graceful fallback (in-season notes P7 —
+// sleeper-images.md; popup-fixes-c). PlayerHeadshot renders a player's Sleeper photo; EspnHeadshot an
+// offensive lineman's ESPN photo; TeamLogo a team's Sleeper logo. URLs come only from
+// src/utils/sleeperImages.js and src/utils/espnImages.js — no surface builds an image URL itself.
 //
 // Fallback rule (D4): a headshot with no usable src (a non-numeric id, or a CDN 403/404 firing
 // onError) renders the `fallback` prop when given, else a same-size neutral placeholder so row
@@ -18,8 +20,7 @@ import { playerHeadshotUrl, teamLogoUrl } from '../../utils/sleeperImages'
 // with a different player/team retries instead of staying on the fallback.
 // `sizeClass` lets a caller size a headshot responsively; an inline style would beat its classes (W2b-2).
 
-export function PlayerHeadshot({ playerId, size = 28, shapeClass = 'rounded-full', fallback, badge, sizeClass }) {
-  const src = playerHeadshotUrl(playerId)
+function HeadshotImage({ src, size, shapeClass, fallback, badge, sizeClass }) {
   const [failedSrc, setFailedSrc] = useState(null)
 
   if (src == null || failedSrc === src) {
@@ -57,6 +58,14 @@ export function PlayerHeadshot({ playerId, size = 28, shapeClass = 'rounded-full
       {badge}
     </span>
   )
+}
+
+export function PlayerHeadshot({ playerId, size = 28, shapeClass = 'rounded-full', fallback, badge, sizeClass }) {
+  return <HeadshotImage src={playerHeadshotUrl(playerId)} size={size} shapeClass={shapeClass} fallback={fallback} badge={badge} sizeClass={sizeClass} />
+}
+
+export function EspnHeadshot({ espnId, size = 28, shapeClass = 'rounded-full', fallback, sizeClass }) {
+  return <HeadshotImage src={espnHeadshotUrl(espnId)} size={size} shapeClass={shapeClass} fallback={fallback} sizeClass={sizeClass} />
 }
 
 export function TeamLogo({ team, size = 16, className = '' }) {

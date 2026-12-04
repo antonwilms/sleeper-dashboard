@@ -2,7 +2,8 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, cleanup, fireEvent } from '@testing-library/react'
-import { PlayerHeadshot, TeamLogo } from './SleeperImages'
+import { EspnHeadshot, PlayerHeadshot, TeamLogo } from './SleeperImages'
+import { espnHeadshotUrl } from '../../utils/espnImages'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
@@ -88,6 +89,23 @@ describe('PlayerHeadshot sizeClass (W2b-2)', () => {
     b.unmount()
     const c = render(<PlayerHeadshot playerId="4046" />)
     expect(c.getByTestId('headshot').style.width).toBe('28px')
+  })
+})
+
+describe('EspnHeadshot', () => {
+  it('has the same img rules as the Sleeper headshot, and a null id renders the placeholder', () => {
+    const a = render(<EspnHeadshot espnId="4373825" />)
+    const img = a.getByTestId('headshot')
+    expect(img).toHaveAttribute('src', espnHeadshotUrl('4373825'))
+    expect(img).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(img).toHaveAttribute('loading', 'lazy')
+    expect(img).toHaveAttribute('decoding', 'async')
+    expect(img).toHaveAttribute('alt', '')
+    expect(img).not.toHaveAttribute('crossorigin')
+    a.unmount()
+    const b = render(<EspnHeadshot espnId={null} />)
+    expect(b.queryByTestId('headshot')).toBeNull()
+    expect(b.queryByTestId('headshot-fallback')).not.toBeNull()
   })
 })
 
