@@ -121,3 +121,5 @@ Fails if the two unmapped texts are swapped, or a mapped/empty card gets a title
 - Checks at `f6c61f4` (Session 1): npm test 221 files / 3986 pass · lint 0 · build clean apart from the pre-existing > 500 kB chunk warning · `PROVISIONAL(` 71 before and after.
 - Tests 1–8 each seen red by Session 2 under the named mutation, then restored; FP1 test seen red (strings swapped), restored.
 - Smoke (Session 2 at `acfd6ef`): DET five ESPN photos at 1440 and 375 px, names not clickable; CLE 3 ESPN + 2 Sleeper; ATL's four Sleeper photos unchanged; no console errors; DET and CLE ids match name and team on ESPN (10/10). Coverage: every team 5 of 5 — 52 Sleeper + 108 ESPN = 160/160. Long names at 1200 px stay inside 120 px cards with an ellipsis ("Zacch…"); ordinary surnames ("Robinson", "Jefferson", "Judkins") are also ellipsised there, since the name box is ~54 px — a plan consequence, for Anton's visual judgement. 375 px Environment rows: 34 px side-scroll, unchanged (accepted, Open item 1).
+
+Signed off by Anton 2026-12-05
