@@ -140,6 +140,17 @@ describe('DepthChart', () => {
     expect(screen.queryByTestId('dc-ol-rank')).toBeNull()
   })
 
+  it('without team totals both items read — (no team totals)', () => {
+    setup({ careerStats })
+    expect(screen.getByTestId('dc-ol-rank-pass').textContent).toBe('—')
+    expect(screen.getByTestId('dc-ol-rank-run').textContent).toBe('—')
+    const text = screen.getByTestId('dc-ol-rank').textContent
+    expect(text.split('(no team totals)')).toHaveLength(3)
+    expect(text).not.toContain('under 100 dropbacks')
+    expect(text).not.toContain('under 75 carries')
+    expect(text).not.toContain(' of ')
+  })
+
   it('T6: the formation lists a slot in depth order, a null order last', () => {
     setup()
     const text = screen.getByTestId('dc-slot-QB').textContent
