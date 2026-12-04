@@ -13,12 +13,6 @@ afterEach(cleanup)
 // PlayerDetailModal (the active tab's body), which uses both for its section-index highlight/
 // scroll mechanism (dp-v2 Slice 3, task file §5/§7). Stub both here too, or the failure looks
 // unrelated to this file.
-vi.stubGlobal('IntersectionObserver', class {
-  observe() {}
-  disconnect() {}
-})
-Element.prototype.scrollIntoView = vi.fn()
-
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
@@ -172,6 +166,7 @@ describe('tab strip', () => {
 
   it('renders the active tab\'s body (PlayerDetailModal) for activeTab, not the others', () => {
     renderTabs({ tabs: ['p1', 'p2'], activeTab: 'p1' })
+    fireEvent.click(screen.getByTestId('body-tab-model'))
     expect(screen.getByTestId('tile-dynasty').textContent).toContain('80')
   })
 })
@@ -321,7 +316,7 @@ describe('team link', () => {
   })
 })
 
-describe('PlayerDetailTabs — §depth', () => {
+describe('PlayerDetailTabs — depth chart', () => {
   it('21: clicking a teammate on the depth chart calls the shell\'s onOpenPlayerDetail with their id', () => {
     const teamMap = {
       ...playersMap,
@@ -339,7 +334,26 @@ describe('PlayerDetailTabs — §depth', () => {
         </ProfileDataContext.Provider>
       </MemoryRouter>
     )
+    fireEvent.click(screen.getByTestId('body-tab-team'))
     fireEvent.click(screen.getByTestId('dc-player-mate'))
     expect(onOpenPlayerDetail).toHaveBeenCalledWith('mate')
+  })
+})
+
+describe('PlayerDetailTabs — body tab state', () => {
+  it('12: the selected body tab survives a player switch', () => {
+    const view = activeTab => (
+      <MemoryRouter><ProfileDataContext.Provider value={baseContextValue}>
+        <PlayerDetailTabs
+          tabs={['p1', 'p2']} activeTab={activeTab} onSelectTab={vi.fn()} onCloseTab={vi.fn()}
+          onCloseAll={vi.fn()} onOpenPlayerDetail={vi.fn()} myTeamName={null}
+        />
+      </ProfileDataContext.Provider></MemoryRouter>
+    )
+    const { rerender } = render(view('p1'))
+    fireEvent.click(screen.getByTestId('body-tab-team'))
+    rerender(view('p2'))
+    expect(screen.getByTestId('body-tab-team')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('body-panel-team')).toBeInTheDocument()
   })
 })

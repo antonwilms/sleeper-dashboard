@@ -3,7 +3,7 @@
 // dp-v2 Slice 4b — integration coverage for Usage & efficiency / Availability & role. Separate
 // file from PlayerDetailModal.test.jsx (kept unedited): that fixture predates these sections and
 // has no `stats` block, so it only exercises the "nothing to show" paths implicitly.
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -17,12 +17,6 @@ import { scaleCss, scaleInk, hexToRgb } from '../../utils/percentileColour'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
-
-vi.stubGlobal('IntersectionObserver', class {
-  observe() {}
-  disconnect() {}
-})
-Element.prototype.scrollIntoView = vi.fn()
 
 function richDynastyScore() {
   return {
@@ -117,29 +111,25 @@ function baseContext(overrides = {}) {
   }
 }
 
+const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
+// Opens the Usage tab; the games-played grid is in the Overview rail (openTab('overview')).
 function renderModal(playerId, contextOverrides = {}) {
-  return render(
+  const utils = render(
     <MemoryRouter><ProfileDataContext.Provider value={baseContext(contextOverrides)}>
       <PlayerDetailModal playerId={playerId} myTeamName="My Team" />
     </ProfileDataContext.Provider></MemoryRouter>
   )
+  openTab('usage')
+  return utils
 }
 
 const usageCell = (container, metric, season) =>
-  container.querySelector(`#usage [data-testid="usage-cell"][data-metric="${metric}"][data-season="${season}"]`)
+  container.querySelector(`[data-testid="body-panel-usage"] [data-testid="usage-cell"][data-metric="${metric}"][data-season="${season}"]`)
 
 describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 Slice 4b)', () => {
-  it('the index lists nine entries in order, and still scrolls (no route/hash change)', () => {
-    const { container } = renderModal('qb1')
-    expect(screen.getAllByText('Usage & efficiency').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Availability & role').length).toBeGreaterThan(0)
-    const sectionIds = [...container.querySelectorAll('section[data-section-id]')].map(s => s.dataset.sectionId)
-    expect(sectionIds).toEqual(['overview', 'game-log', 'distribution', 'usage', 'availability', 'depth', 'environment', 'drivers', 'why-next'])
-  })
-
   it('QB renders its own metric set — Completion %, Passer rating, Sack rate — and no snap-share row', () => {
-    const { container } = renderModal('qb1')
-    const usage = within(container.querySelector('#usage'))
+    renderModal('qb1')
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usage.getByText('Completion %')).toBeInTheDocument()
     expect(usage.getByText('Passer rating')).toBeInTheDocument()
     expect(usage.getByText('Sack rate')).toBeInTheDocument()
@@ -149,7 +139,7 @@ describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 
 
   it('QB values are recomputed from raw counts, not the stored (deliberately wrong) pass_rtg/cmp_pct', () => {
     const { container } = renderModal('qb1')
-    const usage = within(container.querySelector('#usage'))
+    const usage = within(screen.getByTestId('body-panel-usage'))
     // 2025: 370/540 completions → 68.5%; the stored cmp_pct (9999) must not appear anywhere.
     expect(usageCell(container, 'cmpPct', 2025)).toHaveTextContent('68.5%')
     expect(usageCell(container, 'passerRating', 2025))
@@ -158,8 +148,8 @@ describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 
   })
 
   it('RB renders Carry share / Target share / Yards per carry, plus a snap-share row', () => {
-    const { container } = renderModal('rb1')
-    const usage = within(container.querySelector('#usage'))
+    renderModal('rb1')
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usage.getByText('Carry share')).toBeInTheDocument()
     expect(usage.getByText('Target share')).toBeInTheDocument()
     expect(usage.getByText('Yards / carry')).toBeInTheDocument()
@@ -168,8 +158,8 @@ describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 
   })
 
   it('WR renders Target share / Air yards share / Avg depth, plus a snap-share row — no dashes-only row', () => {
-    const { container } = renderModal('wrVet')
-    const usage = within(container.querySelector('#usage'))
+    renderModal('wrVet')
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usage.getByText('Target share')).toBeInTheDocument()
     expect(usage.getByText('Air yards share')).toBeInTheDocument()
     expect(usage.getByText('Avg depth')).toBeInTheDocument()
@@ -180,8 +170,8 @@ describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 
   })
 
   it('3. the Avg depth row opens the same definition Market shows', () => {
-    const { container } = renderModal('wrVet')
-    const usage = within(container.querySelector('#usage'))
+    renderModal('wrVet')
+    const usage = within(screen.getByTestId('body-panel-usage'))
     fireEvent.click(usage.getByRole('button', { name: 'Avg depth' }))
     const dialog = screen.getByRole('dialog')
     expect(dialog.textContent).toContain('Avg depth')
@@ -190,7 +180,7 @@ describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 
 
   it('a pre-2020 season on the shared axis renders a void slot for snap share, and the row carries a NOT MEASURED THEN note', () => {
     const { container } = renderModal('wrVet')
-    const usage = within(container.querySelector('#usage'))
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usageCell(container, 'snapShare', 2019)).toHaveAttribute('data-void', 'true')
     expect(usageCell(container, 'snapShare', 2019).textContent).toBe('')
     expect(usage.getByText('NOT MEASURED THEN')).toBeInTheDocument()
@@ -198,40 +188,43 @@ describe('PlayerDetailModal — Usage & efficiency / Availability & role (dp-v2 
   })
 
   it('a player with no pre-2020 seasons on the axis shows no NOT MEASURED THEN note', () => {
-    const { container } = renderModal('rb1')
-    const usage = within(container.querySelector('#usage'))
+    renderModal('rb1')
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usage.queryByText('NOT MEASURED THEN')).not.toBeInTheDocument()
   })
 
   it('the DISPLAY ONLY badge is present on the usage section', () => {
-    const { container } = renderModal('qb1')
-    const usage = within(container.querySelector('#usage'))
+    renderModal('qb1')
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usage.getByText('DISPLAY ONLY')).toBeInTheDocument()
   })
 
   it('a position with no defined metrics (K) renders a degraded block, section heading still shows', () => {
-    const { container } = renderModal('k1')
+    renderModal('k1')
     expect(screen.getAllByText('Usage & efficiency').length).toBeGreaterThan(0)
-    const usage = within(container.querySelector('#usage'))
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usage.getByText(/No usage metrics are defined/)).toBeInTheDocument()
   })
 
   it('the games-played grid distinguishes D (did not play) from X (no game recorded), and the legend has no bye entry when none is present', () => {
-    const { container } = renderModal('qb1') // every week 'P' for qb1 — no D/X/B present, legend still P/X only
-    const availability = within(container.querySelector('#availability'))
+    renderModal('qb1') // every week 'P' for qb1 — no D/X/B present, legend still P/X only
+    openTab('overview')
+    const availability = within(screen.getByTestId('body-panel-overview'))
     expect(availability.queryByText('Bye')).not.toBeInTheDocument()
   })
 
   it('a bye week (API-only-mode \'B\') renders and adds a legend entry; a did-not-play week is present too', () => {
-    const { container } = renderModal('wrVet')
-    const availability = within(container.querySelector('#availability'))
+    renderModal('wrVet')
+    openTab('overview')
+    const availability = within(screen.getByTestId('body-panel-overview'))
     expect(availability.getByText('Bye')).toBeInTheDocument()
     expect(availability.getByText('Did not play')).toBeInTheDocument()
   })
 
   it('no weekly-status-strip element or DegradedBlock stands in for it', () => {
-    const { container } = renderModal('qb1')
-    const availability = within(container.querySelector('#availability'))
+    renderModal('qb1')
+    openTab('overview')
+    const availability = within(screen.getByTestId('body-panel-overview'))
     expect(availability.queryByText(/NOT YET/)).not.toBeInTheDocument()
     expect(availability.queryByText(/weekly status/i)).not.toBeInTheDocument()
   })
@@ -404,7 +397,7 @@ describe('PlayerDetailModal — usage grid', () => {
   }))
   const open = (id, career, map, extra = {}) =>
     renderModal(id, { careerStats: career, playersMap: map, playerRows: rowsFor(map), ...extra })
-  const usageText = c => c.querySelector('#usage').textContent
+  const usageText = c => c.querySelector('[data-testid="body-panel-usage"]').textContent
   const rgbOf = hex => { const { r, g, b } = hexToRgb(hex); return `rgb(${r}, ${g}, ${b})` }
   const expected = (id, position, career, map, metric, i = 0) => buildUsageGrid({
     playerId: id, position, seasons: Object.keys(career).map(Number), careerStats: career, playerMap: map,
@@ -431,7 +424,7 @@ describe('PlayerDetailModal — usage grid', () => {
     // T = 10 team games (set by the RB's row), so the live gate is 5 and the 6-game WRs qualify
     const live = { season: 2026, complete: true, players: { w1: row(6, wrStats(60)), w2: row(6, wrStats(30)), w3: row(6, wrStats(20)), rb: row(10, { rush_att: 40 }) } }
     const { container } = open('w1', wrSeason, map, { currentSeasonTotals: live })
-    const headers = [...container.querySelectorAll('#usage th[data-season]')]
+    const headers = [...container.querySelectorAll('[data-testid="body-panel-usage"] th[data-season]')]
     expect(headers.map(h => [h.dataset.season, h.dataset.kind])).toEqual([['2025', 'season'], ['2026', 'live']])
     expect(headers.at(-1).textContent).toBe('2026 so far')
     expect(usageCell(container, 'targetShare', 2025)).toHaveTextContent('WR1 of 2')
@@ -443,8 +436,8 @@ describe('PlayerDetailModal — usage grid', () => {
     const live = { season: 2026, complete: true, players: { w1: row(17, wrStats(60)) } }
     const nflState = { season: '2026', season_type: 'post', week: 1, leg: 1, display_week: 1 }
     const { container } = open('w1', wrSeason, wrMap, { currentSeasonTotals: live, nflState })
-    expect(container.querySelector('#usage th[data-kind="live"]').textContent).toBe('2026')
-    const legend = container.querySelector('#usage [data-testid="usage-legend"]').textContent
+    expect(container.querySelector('[data-testid="body-panel-usage"] th[data-kind="live"]').textContent).toBe('2026')
+    const legend = container.querySelector('[data-testid="body-panel-usage"] [data-testid="usage-legend"]').textContent
     expect(legend).toContain('2026: 8+ games.')
     expect(legend).not.toContain('so far')
     expect(legend).not.toContain('pro-rated')
@@ -455,7 +448,7 @@ describe('PlayerDetailModal — usage grid', () => {
     for (const [season, complete] of [[2026, false], [2025, true]]) {
       const live = { season, complete, players: { w1: row(10, wrStats(60)) } }
       const { container } = open('w1', wrSeason, wrMap, { currentSeasonTotals: live })
-      expect(container.querySelector('#usage th[data-kind="live"]')).toBeNull()
+      expect(container.querySelector('[data-testid="body-panel-usage"] th[data-kind="live"]')).toBeNull()
       expect(usageText(container)).not.toContain('so far:')
       cleanup()
     }
@@ -483,8 +476,8 @@ describe('PlayerDetailModal — usage grid', () => {
     expect(percentile).toBeGreaterThan(0.5)
     expect(cell).toHaveTextContent('QB1 of 2')
     expect(cell.style.backgroundColor).toBe(scaleCss(percentile))
-    expect(container.querySelector('#usage [data-metric="sacks"]')).toBeNull()
-    fireEvent.click(within(container.querySelector('#usage')).getByRole('button', { name: 'Sack rate' }))
+    expect(container.querySelector('[data-testid="body-panel-usage"] [data-metric="sacks"]')).toBeNull()
+    fireEvent.click(within(screen.getByTestId('body-panel-usage')).getByRole('button', { name: 'Sack rate' }))
     expect(screen.getByRole('dialog').textContent).toContain('Lower is better.')
   })
 
@@ -545,7 +538,7 @@ describe('PlayerDetailModal — usage grid', () => {
     const share = usageCell(wr.container, 'targetShare', 2025)
     expect(share.classList).not.toContain('bg-dp-chip')
     expect(share.style.backgroundColor).toBe(scaleCss(percentile))
-    const swatch = wr.container.querySelector('#usage [data-testid="usage-legend-unranked"]')
+    const swatch = wr.container.querySelector('[data-testid="body-panel-usage"] [data-testid="usage-legend-unranked"]')
     expect(swatch).not.toBeNull()
     expect(swatch.textContent).toContain('not ranked')
     expect(swatch.firstElementChild.classList).toContain('bg-dp-chip')
@@ -567,9 +560,9 @@ describe('PlayerDetailModal — usage grid', () => {
 
   it("U13 opening the last row's definition adds no padding and opens a fixed panel", () => {
     const { container } = open('w1', wrSeason, wrMap)
-    const buttons = container.querySelectorAll('#usage [data-testid="usage-grid"] tbody button')
+    const buttons = container.querySelectorAll('[data-testid="body-panel-usage"] [data-testid="usage-grid"] tbody button')
     fireEvent.click(buttons[buttons.length - 1])
-    expect(container.querySelector('#usage [class*="pb-40"]')).toBeNull()
+    expect(container.querySelector('[data-testid="body-panel-usage"] [class*="pb-40"]')).toBeNull()
     const dialog = screen.getByRole('dialog')
     expect(dialog.classList).toContain('fixed')
     expect(dialog.classList).not.toContain('absolute')

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 //
-// The pop-up's §depth (dp/DepthSection.jsx). In-season fixture modelled on
+// The pop-up's depth chart card (dp/DepthSection.jsx). In-season fixture modelled on
 // PlayerDetailModal.seasonPhase.test.jsx: wr1 is WR1 in 2025 and WR2 in the live season, so a chart
 // reading the wrong basis cannot agree with the rail.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ProfileDataContext } from '../../context/ProfileDataContext'
 import { PlayerDetailModal } from './PlayerDetailModal'
@@ -13,12 +13,6 @@ import { liveSeasonLines } from '../../utils/liveSeasonLog'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
-
-vi.stubGlobal('IntersectionObserver', class {
-  observe() {}
-  disconnect() {}
-})
-Element.prototype.scrollIntoView = vi.fn()
 
 const playersMap = {
   wr1: { player_id: 'wr1', position: 'WR', full_name: 'Test Receiver', age: 24, years_exp: 2, team: 'DAL', depth_chart_position: 'LWR', depth_chart_order: 1 },
@@ -60,19 +54,27 @@ const context = {
   scoringSettings, liveWeeklyRows, currentSeasonTotals, rosterTeams: [], onNeedGameLogSeason: vi.fn(),
 }
 
-const renderModal = (playerId) => render(
-  <MemoryRouter><ProfileDataContext.Provider value={context}>
-    <PlayerDetailModal playerId={playerId} myTeamName="My Team" />
-  </ProfileDataContext.Provider></MemoryRouter>
-)
+const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
+// Opens the Team tab, where the depth chart card is.
+const renderModal = (playerId) => {
+  const utils = render(
+    <MemoryRouter><ProfileDataContext.Provider value={context}>
+      <PlayerDetailModal playerId={playerId} myTeamName="My Team" />
+    </ProfileDataContext.Provider></MemoryRouter>
+  )
+  openTab('team')
+  return utils
+}
 
-describe('PlayerDetailModal — §depth', () => {
+describe('PlayerDetailModal — depth chart (Team tab)', () => {
   it('15: rank and points are the rank rail\'s', () => {
     renderModal('wr1')
+    openTab('overview')
     const railRow = [...screen.getByText('RANK · 2026 SO FAR').parentElement.querySelectorAll('div.rounded-md')]
       .find(r => r.textContent.includes('Test Receiver'))
     const railRank = within(railRow).getByTestId('rail-rank-tot').textContent
     expect(railRank).toBe('2')
+    openTab('team')
     const points = liveSeasonLines(liveWeeklyRows.weeks, scoringSettings).wr1.points.toFixed(1)
     expect(screen.getByTestId('dc-rank-wr1').textContent).toBe(`WR${railRank} · ${points} pts`)
   })
@@ -86,24 +88,27 @@ describe('PlayerDetailModal — §depth', () => {
     expect(screen.getByTestId('dc-slot-QB').querySelector('[data-subject]')).toBeNull()
   })
 
-  it('17: §depth sits directly after §availability and is in the index', () => {
-    const { container } = renderModal('wr1')
-    const depth = container.querySelector('section#depth')
-    expect(depth).not.toBeNull()
-    expect(container.querySelector('section#availability').nextElementSibling).toBe(depth)
-    expect(screen.getByRole('button', { name: 'Depth chart' })).toBeInTheDocument()
+  it('17: the depth chart sits above Environment on the Team tab', () => {
+    renderModal('wr1')
+    const panel = screen.getByTestId('body-panel-team')
+    const text = panel.textContent
+    expect(within(panel).getByTestId('dc-formation')).toBeInTheDocument()
+    expect(text.indexOf('Depth chart')).toBeGreaterThan(-1)
+    expect(text.indexOf('Depth chart')).toBeLessThan(text.indexOf('Environment'))
   })
 
-  it('18: §availability no longer carries a depth list', () => {
-    const { container } = renderModal('wr1')
-    const availability = within(container.querySelector('section#availability'))
-    expect(availability.queryByText(/Depth chart/)).toBeNull()
-    expect(availability.queryByText(/No depth chart data/)).toBeNull()
+  it('18: the games-played grid carries no depth list', () => {
+    renderModal('wr1')
+    openTab('overview')
+    const overview = within(screen.getByTestId('body-panel-overview'))
+    expect(overview.getByText('Games played')).toBeInTheDocument()
+    expect(overview.queryByText(/Depth chart/)).toBeNull()
+    expect(overview.queryByText(/No depth chart data/)).toBeNull()
   })
 
-  it('19: a player on no NFL team reads degraded in §depth', () => {
-    const { container } = renderModal('fa')
-    const depth = within(container.querySelector('section#depth'))
+  it('19: a player on no NFL team reads degraded in the depth chart card', () => {
+    renderModal('fa')
+    const depth = within(screen.getByTestId('body-panel-team'))
     expect(depth.getByText('No depth chart — not on an NFL team.')).toBeInTheDocument()
     expect(depth.queryByTestId('dc-formation')).toBeNull()
   })

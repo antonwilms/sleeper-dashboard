@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { teamDepthChartPath } from '../../utils/teamLink'
 import { usePlayerProfile } from '../../hooks/usePlayerProfile'
@@ -10,7 +10,6 @@ import { seasonPhase } from '../../utils/seasonPhase'
 import { liveSeasonLines } from '../../utils/liveSeasonLog'
 import { rankDual, seasonLinesFromCareer, buildRankPeers, PPG_RANK_MIN_GAMES } from '../../utils/weeklyRanks'
 import { RankPair, RANK_PAIR_TITLE } from './RankPair'
-import { SectionIndex } from './SectionIndex'
 import { GameLogSection, LiveGameLogSection } from './GameLogSection'
 import { DistributionSection } from './DistributionSection'
 import { UsageEfficiencySection } from './UsageEfficiencySection'
@@ -24,31 +23,25 @@ import { DefinitionPopover } from './DefinitionPopover'
 import { GLOSSARY, TILE_GLOSSARY_IDS } from '../../utils/metricGlossary'
 import { buildInSeasonPosteriors, oppBeforeAfter, usableLiveSeason, NEW_ROLE_TITLE, IN_SEASON_POSITIONS } from '../../utils/inSeasonEvidence'
 import { deriveDataSeason } from '../../utils/environment'
+import { FactStrip } from './FactStrip'
+import { buildFactStrip } from '../../utils/factStrip'
+import { useMarketWindowId } from '../../hooks/useMarketWindowId'
+import { availableWindows, defaultWindow, buildWindowStats } from '../../utils/marketWindowStats'
+import { MARKET_METRICS, rankWindow } from '../../utils/marketMetrics'
+import { buildWindowWeeks, weeklyMedians } from '../../utils/marketWeekly'
+import { rankOptionsFor } from '../market/factViews'
 
-// Module-level: ids and labels only — these are static. The section wrappers read this const
-// directly; the index reads the decorated `indexSections` memo below (per-player counts can't
-// live in a module-level const). Neither hard-codes an id string, so an id typo can't produce an
-// index entry that scrolls nowhere.
-//
-// SECTIONS does not control visual order — it drives the index and the scroll-spy's
-// [...SECTIONS].reverse().find(...); the rendered order is the literal JSX order in the scroll
-// column below. Both are kept in this same order: Overview → Game log → Distribution → Usage &
-// efficiency → Availability & role → Depth chart → Environment → Score drivers → Why next season —
-// nine sections.
-//
 // Breakpoint variants here are the `dpwide:`/`max-dpwide:` tokens (--breakpoint-dpwide, src/index.css
 // @theme) — never an interpolated `max-[1180px]:`. Tailwind v4 scans class names as literal strings,
 // so an interpolated arbitrary variant emits no CSS at all and fails silently at runtime.
-const SECTIONS = [
+
+// Facts first: Model (dynasty score, market value, projection, drivers, signals, comps) stays last.
+const BODY_TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'game-log', label: 'Game log' },
-  { id: 'distribution', label: 'Distribution' },
-  { id: 'usage', label: 'Usage & efficiency' },
-  { id: 'availability', label: 'Availability & role' },
-  { id: 'depth', label: 'Depth chart' },
-  { id: 'environment', label: 'Environment' },
-  { id: 'drivers', label: 'Score drivers' },
-  { id: 'why-next', label: 'Why next season' },
+  { id: 'usage', label: 'Usage' },
+  { id: 'team', label: 'Team' },
+  { id: 'model', label: 'Model' },
 ]
 
 // dynastyScore.js's driver-panel copy, originally mirrored verbatim from the Explorer's tooltip
@@ -68,13 +61,113 @@ const TONE_DOT = {
   neutral: 'bg-dp-muted',
 }
 
-// Body-only since 1b Slice v — the scrim, panel, close ×, Escape handling and tab strip now
-// live in the shell, src/components/dp/PlayerDetailTabs.jsx, which renders this component for
-// whichever tab is active. onClose is gone from this signature: nothing in the body called it
-// once both close buttons moved to the shell. onCompare is new — it opens the shell's
-// "+ Add player to compare" dropdown from the identity row's Compare button.
+// Headshot, name, meta line, then the Window select (shared with Market) and Compare. `ownerLabel`
+// null omits the owner segment: with no playerRows row the owner is unknown, never "Unowned".
+function IdentityRow({ playerId, player, ownerLabel, windows, activeWindow, onWindowChange, onCompare, onNavigateAway }) {
+  const teamLinkPath = teamDepthChartPath(player.team)
+  const teamNode = (
+    <>
+      <TeamLogo team={player.team} size={14} className="inline-block align-[-2px] mr-1" />
+      {player.team ?? 'FA'}
+    </>
+  )
+  const metaParts = [
+    teamLinkPath
+      ? <Link to={teamLinkPath} onClick={onNavigateAway} data-testid="popup-team-link" className="hover:underline">{teamNode}</Link>
+      : teamNode,
+    player.age != null ? `Age ${player.age}` : null,
+    player.years_exp != null ? `Year ${player.years_exp + 1}` : null,
+    ownerLabel,
+  ].filter(part => part != null)
+
+  return (
+    <div className="flex flex-wrap items-start gap-4 px-7 pt-5 pb-4">
+      <PlayerHeadshot
+        playerId={playerId}
+        size={52}
+        shapeClass="rounded-[12px]"
+        badge={
+          <span data-testid="headshot-position" className="absolute -bottom-1 -right-1 font-dp-mono text-[10px] leading-none px-1 py-0.5 rounded bg-dp-chip text-dp-text-3 border border-dp-border">{player.position ?? '—'}</span>
+        }
+        fallback={
+          <div className="w-[52px] h-[52px] rounded-[12px] bg-dp-chip flex items-center justify-center font-dp-mono text-xs text-dp-text-4 shrink-0">
+            {player.position ?? '—'}
+          </div>
+        }
+      />
+      <div className="flex-1 min-w-[180px]">
+        <div className="text-2xl font-bold tracking-[-0.02em] text-dp-text truncate">{player.full_name ?? playerId}</div>
+        <div className="text-[13px] text-dp-muted mt-1">
+          {metaParts.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && ' · '}
+              {part}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
+        {windows.length > 0 && (
+          <label className="flex items-center gap-1.5 text-xs text-dp-muted">
+            Window
+            <select
+              data-testid="popup-window"
+              aria-label="Window"
+              value={activeWindow.id}
+              onChange={e => onWindowChange(e.target.value)}
+              className="text-xs bg-dp-chip text-dp-text-2 border border-dp-border rounded-md px-2 py-1.5"
+            >
+              {windows.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}
+            </select>
+          </label>
+        )}
+        <button onClick={onCompare} className="text-xs px-3.5 py-2 rounded-lg border border-dp-border text-dp-text-4">
+          Compare
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// The career per-game bar chart: Overview draws the seasons, Model adds the projection bar.
+function CareerPpgChart({ testId, title, caption, bars }) {
+  const maxBarValue = Math.max(1, ...bars.map(b => b.value))
+  return (
+    <div data-testid={testId} className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+      <div className="flex justify-between items-baseline mb-4">
+        <span className="text-[13px] font-semibold text-dp-text">{title}</span>
+        <span className="text-xs text-dp-muted">{caption}</span>
+      </div>
+      {bars.length === 0 ? (
+        <p className="text-xs text-dp-muted italic">No season history available.</p>
+      ) : (
+        <div className="flex items-end gap-2.5 h-[200px]">
+          {bars.map(b => (
+            <div key={b.key} data-testid={`chart-bar-${b.key}`} className="flex-1 flex flex-col items-center gap-1.5">
+              <span className="font-dp-mono text-[11px] text-dp-text-4">{b.value.toFixed(1)}</span>
+              <div
+                className={`w-full rounded-t-[5px] rounded-b-[2px] ${
+                  b.kind === 'projection' ? 'bg-dp-proj' : b.kind === 'latest' ? 'bg-dp-up' : 'bg-dp-slate'
+                }`}
+                style={{ height: `${Math.max(4, Math.round((b.value / maxBarValue) * 150))}px` }}
+              />
+              <span className="text-[11px] text-dp-muted">{b.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// The pop-up's body: a header (identity row + fact strip) over five tabs, Overview first and Model
+// last; only the selected panel is mounted. The scrim, panel, close ×, Escape handling and player
+// tab strip live in the shell, src/components/dp/PlayerDetailTabs.jsx, which renders this component
+// for whichever player tab is active and holds the selected body tab (`bodyTab`/`onBodyTabChange`;
+// uncontrolled without them). onCompare opens the shell's "+ Add player to compare" dropdown.
 export function PlayerDetailModal({
   playerId, myTeamName, onCompare = () => {}, onNavigateAway = () => {}, onOpenPlayerDetail = () => {},
+  bodyTab, onBodyTabChange,
 }) {
   const {
     player,
@@ -190,7 +283,7 @@ export function PlayerDetailModal({
     [careerHistory]
   )
 
-  // §usage's live column — App.jsx's `liveSeasonUsable` rule. Out of season it is false.
+  // The Usage tab's live column — App.jsx's `liveSeasonUsable` rule. Out of season it is false.
   const liveUsable = useMemo(
     () => !!careerStats && usableLiveSeason(currentSeasonTotals, deriveDataSeason(careerStats)),
     [careerStats, currentSeasonTotals]
@@ -264,9 +357,8 @@ export function PlayerDetailModal({
     }
     return bars
   }, [careerHistory, projection, mostRecentSeason, liveBarSoFar, phase])
-  const maxBarValue = Math.max(1, ...chartBars.map(b => b.value))
 
-  // View-only two-year-average rank + age caution (S3/S4a baseline B2) for the dynasty tile.
+  // View-only two-year-average rank + age caution (S3/S4a baseline B2) for the dynasty figure.
   const twoYear = useMemo(() => {
     const row = (playerRows ?? []).find(r => r.player_id === playerId)
     if (!row) return { entry: null, kind: null, ageSource: null }
@@ -291,105 +383,90 @@ export function PlayerDetailModal({
     return res ? (res.byId.get(playerId) ?? null) : undefined
   }, [playerRows, playerId, careerStats, playersMap, currentSeasonTotals])
 
-  // seasonsOfData is already rendered inside Overview as the DYNASTY SCORE tile's note (below) —
-  // reused here rather than deriving a fourth "seasons of data" definition for the index (§3.1).
-  // Computed with optional chaining (not after the dynastyScore null-check) because both this and
-  // indexSections must exist unconditionally — hooks can't follow the early return below.
   const seasonsOfData = dynastyScore?.signals?.seasonsOfData ?? null
 
-  // Coverage is per-player, so it can't live in the SECTIONS const. Only Overview gets pips —
-  // dynastyScore's other components are model output, not measured coverage (§3.1).
-  const indexSections = useMemo(
-    () => SECTIONS.map(sec =>
-      sec.id === 'overview' && seasonsOfData != null
-        ? { ...sec, count: seasonsOfData, span: `${seasonsOfData}y` }
-        : sec),
-    [seasonsOfData]
+  const [localTab, setLocalTab] = useState('overview')
+  const tab = bodyTab ?? localTab
+  const setTab = onBodyTabChange ?? setLocalTab
+
+  // The Window select and the fact strip: Market's window setting, window resolution, window stats
+  // and ranks, so a value here equals Market's. Computed above the empty state — facts do not need
+  // the model.
+  const [windowId, setWindowId] = useMarketWindowId()
+  const windows = useMemo(
+    () => (careerStats ? availableWindows({ careerStats, currentSeasonTotals, liveUsable }) : []),
+    [careerStats, currentSeasonTotals, liveUsable]
+  )
+  const activeWindow = useMemo(
+    () => windows.find(w => w.id === windowId) ?? defaultWindow(windows),
+    [windows, windowId]
+  )
+  // PROVISIONAL(heuristic): fact-strip shares credit a traded player's weeks to his season team when a window season's gamelogs are not loaded · the pop-up requests no gamelogs · complete gamelogs for every window season
+  const stripLogs = useMemo(() => {
+    if (!activeWindow) return null
+    const dataSeason = deriveDataSeason(careerStats)
+    const settled = activeWindow.seasons.every(y => y === dataSeason || gameLogsByYear?.[y] !== undefined)
+    return settled ? (gameLogsByYear ?? null) : null
+  }, [activeWindow, careerStats, gameLogsByYear])
+  const windowStats = useMemo(
+    () => (activeWindow
+      ? buildWindowStats({ window: activeWindow, careerStats, currentSeasonTotals, playerMap: playersMap, gameLogsByYear: stripLogs })
+      : null),
+    [activeWindow, careerStats, currentSeasonTotals, playersMap, stripLogs]
+  )
+  const windowRanks = useMemo(
+    () => (windowStats ? rankWindow(windowStats, MARKET_METRICS, rankOptionsFor(activeWindow)) : null),
+    [windowStats, activeWindow]
+  )
+  // PROVISIONAL(heuristic): an FP/G median can rest on ratio-scaled weekly points · the row has no served weeklyStats, or they did not sum to the season · weeklyStats on every played row (D-47)
+  const stripMedian = useMemo(() => {
+    if (!windowStats?.get(playerId)) return null
+    const weeks = buildWindowWeeks({ window: activeWindow, careerStats, currentSeasonTotals, pids: [playerId] }).get(playerId)
+    return weeklyMedians(weeks, MARKET_METRICS.filter(m => m.kind === 'perGame')).fpPerG ?? null
+  }, [windowStats, activeWindow, careerStats, currentSeasonTotals, playerId])
+  const factItems = useMemo(
+    () => buildFactStrip({
+      position: player.position,
+      ws: windowStats?.get(playerId) ?? null,
+      rank: windowRanks?.[playerId] ?? null,
+      fpPerGMedian: stripMedian,
+    }),
+    [player.position, windowStats, windowRanks, playerId, stripMedian]
   )
 
-  const [activeSectionId, setActiveSectionId] = useState('overview')
-  const sectionRefs = useRef({})
-  const intersectingRef = useRef({})
-  const scrollColRef = useRef(null)
-
-  // Active-section highlight via IntersectionObserver, observed against the scroll column as
-  // root. rootMargin shrinks the observed area to a thin band at the top of the scroll column —
-  // without it, a section as tall as Overview (identity + tiles + chart) stays "intersecting"
-  // long after the user has scrolled past it into Drivers/Why-next, since some sliver of it
-  // remains on screen. With the band, a section counts only once it reaches the read line near
-  // the top; the deepest (last, in SECTIONS order) section that has reached it is active. Runs
-  // once per mount — this component remounts per playerId (keyed by activeTab in
-  // PlayerDetailTabs), and the three sections are always present together once dynastyScore is
-  // truthy, so a mount-time subscription is sufficient. No-ops harmlessly when dynastyScore is
-  // null (no sections render, so nothing is observed).
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const id = entry.target.dataset.sectionId
-        if (id) intersectingRef.current[id] = entry.isIntersecting
-      }
-      const current = [...SECTIONS].reverse().find(s => intersectingRef.current[s.id])
-      if (current) setActiveSectionId(current.id)
-    }, { root: scrollColRef.current, rootMargin: '0px 0px -70% 0px', threshold: 0 })
-
-    for (const el of Object.values(sectionRefs.current)) {
-      if (el) observer.observe(el)
-    }
-    return () => observer.disconnect()
-  }, [])
-
-  function selectSection(id) {
-    setActiveSectionId(id)
-    sectionRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  // One stable ref callback shared by all three sections (rather than a per-id factory called
-  // during render, which the react-hooks/refs lint rule flags) — the section's own
-  // data-section-id attribute says which slot to fill.
-  function setSectionRef(el) {
-    if (el?.dataset.sectionId) sectionRefs.current[el.dataset.sectionId] = el
-  }
+  const header = ownerLabel => (
+    <div data-testid="popup-header" className="shrink-0">
+      <IdentityRow
+        playerId={playerId}
+        player={player}
+        ownerLabel={ownerLabel}
+        windows={windows}
+        activeWindow={activeWindow}
+        onWindowChange={setWindowId}
+        onCompare={onCompare}
+        onNavigateAway={onNavigateAway}
+      />
+      <FactStrip items={factItems} position={player.position} />
+    </div>
+  )
 
   // ── Whole-modal empty state: id absent from playerRows entirely ──────────────────────────
   // Never dereference dynastyScore.score/.components/.signals below this point without it.
-  // Body-only since Slice v — keeps its position before any dynastyScore deref; the scrim,
-  // panel and close button it used to carry now live in the shell (PlayerDetailTabs.jsx).
+  // Header (facts need no model) and one line; no tabs.
   if (!dynastyScore) {
     return (
-      <div className="px-6 pt-4 pb-8 flex items-start gap-4">
-        <PlayerHeadshot
-          playerId={playerId}
-          size={52}
-          shapeClass="rounded-[12px]"
-          badge={
-            <span data-testid="headshot-position" className="absolute -bottom-1 -right-1 font-dp-mono text-[10px] leading-none px-1 py-0.5 rounded bg-dp-chip text-dp-text-3 border border-dp-border">{player.position ?? '—'}</span>
-          }
-          fallback={
-            <div className="w-[52px] h-[52px] rounded-[12px] bg-dp-chip flex items-center justify-center font-dp-mono text-xs text-dp-text-4 shrink-0">
-              {player.position ?? '—'}
-            </div>
-          }
-        />
-        <div>
-          <div className="text-2xl font-bold tracking-[-0.02em] text-dp-text">{player.full_name ?? playerId}</div>
-          <p className="text-dp-muted text-sm mt-3">No dynasty data available for this player.</p>
-        </div>
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        {header(null)}
+        <p className="px-7 pb-8 text-dp-muted text-sm">No dynasty data available for this player.</p>
       </div>
     )
   }
 
-  const metaParts = []
-  if (player.age != null) metaParts.push(`${player.age}`)
-  const teamPartIdx = metaParts.length
-  const teamLinkPath = teamDepthChartPath(player.team)
-  metaParts.push(player.team ?? 'FA')
-  if (player.years_exp != null) metaParts.push(`Year ${player.years_exp + 1}`)
-  metaParts.push(
-    ownership == null ? 'Unowned'
-      : ownership === myTeamName ? 'Owned by you'
-      : `Owned by ${ownership}`
-  )
+  const ownerLabel = ownership == null ? 'Unowned'
+    : ownership === myTeamName ? 'Owned by you'
+    : `Owned by ${ownership}`
+
+  const overviewBars = chartBars.filter(b => b.kind !== 'projection')
 
   const tiles = [
     {
@@ -423,17 +500,6 @@ export function PlayerDetailModal({
           : divergenceSignal === 'overvalued'  ? 'Model ranks below market'
           : null,
     },
-    ...(inSeasonLayout ? [{
-      key: 'sofar',
-      glossaryId: TILE_GLOSSARY_IDS.sofar,
-      label: `${phase.liveSeason} SO FAR`,
-      value: soFar ? soFar.ppg.toFixed(1) : '—',
-      delta: null,
-      deltaClass: '',
-      note: soFar
-        ? <>{soFar.posRank != null && <><RankPair prefix={player.position} rank={soFar.posRank} rankPpg={soFar.posRankPpg} />{' · '}</>}{soFar.games} G</>
-        : liveReady ? 'No games yet' : 'Weekly stats not loaded',
-    }] : []),
     {
       key: 'next',
       glossaryId: projection?.inSeason ? TILE_GLOSSARY_IDS.nextRos : TILE_GLOSSARY_IDS.next,
@@ -490,170 +556,65 @@ export function PlayerDetailModal({
   const hasComps = (comps?.length ?? 0) > 0
 
   return (
-    // Body row: index column + a single scrolling column. Does NOT scroll itself — the panel
-    // above (PlayerDetailTabs.jsx) is `flex-col overflow-hidden`, so without min-h-0 this flex-1
-    // row would grow to full content height and the inner overflow-y-auto column below would
-    // never have anything to overflow (see task file §1).
-    <div className="flex-1 min-w-0 flex min-h-0">
-      <SectionIndex sections={indexSections} activeId={activeSectionId} onSelect={selectSection} />
+    // Below md the whole body (header included) scrolls as one; from md the header and tab row stay
+    // put and the selected panel scrolls.
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden">
+      {header(ownerLabel)}
 
-      <div ref={scrollColRef} className="flex-1 min-w-0 overflow-y-auto min-h-0">
-        {/* ── §overview: identity/tiles/chart + right rail ────────────────── */}
-        <section id="overview" data-section-id="overview" ref={setSectionRef} className="scroll-mt-4 flex flex-col dpwide:flex-row">
-          <div className="flex-1 min-w-0 px-7 pb-6 flex flex-col gap-5">
-            {/* Identity row */}
-            <div className="flex items-start gap-4">
-              <PlayerHeadshot
-                playerId={playerId}
-                size={52}
-                shapeClass="rounded-[12px]"
-                badge={
-                  <span data-testid="headshot-position" className="absolute -bottom-1 -right-1 font-dp-mono text-[10px] leading-none px-1 py-0.5 rounded bg-dp-chip text-dp-text-3 border border-dp-border">{player.position ?? '—'}</span>
-                }
-                fallback={
-                  <div className="w-[52px] h-[52px] rounded-[12px] bg-dp-chip flex items-center justify-center font-dp-mono text-xs text-dp-text-4 shrink-0">
-                    {player.position ?? '—'}
-                  </div>
-                }
+      <div role="tablist" aria-label="Player detail" className="flex gap-6 px-7 border-b border-dp-border overflow-x-auto shrink-0">
+        {BODY_TABS.map(t => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            data-testid={`body-tab-${t.id}`}
+            onClick={() => setTab(t.id)}
+            className={`text-[13px] py-2.5 whitespace-nowrap ${
+              tab === t.id ? 'text-dp-text font-semibold border-b-2 border-dp-text' : 'text-dp-muted'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'overview' && (
+        <div role="tabpanel" data-testid="body-panel-overview" className="md:flex-1 md:min-h-0 md:overflow-y-auto dpwide:overflow-hidden flex flex-col dpwide:flex-row">
+          <div data-testid="overview-main" className="flex-1 min-w-0 dpwide:overflow-y-auto pt-5">
+            <div className="px-7 pb-6">
+              <CareerPpgChart
+                testId="career-chart"
+                title="Career PPG"
+                caption={`career avg ${careerAvgPPG.toFixed(1)}`}
+                bars={overviewBars}
               />
-              <div className="flex-1 min-w-0">
-                <div className="text-2xl font-bold tracking-[-0.02em] text-dp-text truncate">{player.full_name ?? playerId}</div>
-                <div className="text-[13px] text-dp-muted mt-1">
-                  {metaParts.map((part, i) => (
-                    <Fragment key={i}>
-                      {i > 0 && ' · '}
-                      {i === teamPartIdx && teamLinkPath ? (
-                        <Link to={teamLinkPath} onClick={onNavigateAway} data-testid="popup-team-link" className="hover:underline">
-                          <TeamLogo team={player.team} size={14} className="inline-block align-[-2px] mr-1" />
-                          {part}
-                        </Link>
-                      ) : (
-                        <>
-                          {i === teamPartIdx && <TeamLogo team={player.team} size={14} className="inline-block align-[-2px] mr-1" />}
-                          {part}
-                        </>
-                      )}
-                    </Fragment>
-                  ))}
-                </div>
-              </div>
-              <div className="flex gap-2 shrink-0">
-                <button onClick={onCompare} className="text-xs px-3.5 py-2 rounded-lg border border-dp-border text-dp-text-4">
-                  Compare
-                </button>
-                {/* PROVISIONAL(no-data): no trade surface exists yet — /trade is a gated
-                    placeholder. Disabled rather than wired to a dead end (master-plan §2.3). */}
-                <button
-                  disabled
-                  title="Trade desk isn't built yet"
-                  className="text-xs px-3.5 py-2 rounded-lg bg-dp-up text-dp-canvas font-semibold opacity-40 cursor-not-allowed"
-                >
-                  Shop this asset
-                </button>
-              </div>
-            </div>
-
-            {/* Four tiles (five in-season) */}
-            <div className={inSeasonLayout ? 'grid grid-cols-2 md:grid-cols-5 gap-3.5' : 'grid grid-cols-2 md:grid-cols-4 gap-3.5'}>
-              {tiles.map(t => (
-                <div key={t.key} data-testid={`tile-${t.key}`} className="bg-dp-card border border-dp-border rounded-[12px] px-4 py-3">
-                  <div className="text-[11px]">
-                    {/* The label classes sit on the trigger, not the row, so the popover panel does not inherit uppercase mono. */}
-                    <DefinitionPopover term={GLOSSARY[t.glossaryId].label} gloss={GLOSSARY[t.glossaryId].definition}>
-                      <span className="font-dp-mono tracking-[0.08em] text-dp-muted uppercase">{t.label}</span>
-                    </DefinitionPopover>
-                    <span className="font-dp-mono tracking-[0.08em] text-dp-muted uppercase">{t.labelMarker}</span>
-                  </div>
-                  <div className="flex items-baseline gap-1.5 mt-1.5">
-                    <span className="font-dp-mono text-[21px] font-semibold text-dp-text">{t.value}</span>
-                    {t.delta != null && (
-                      <span className={`text-xs font-semibold ${t.deltaClass}`}>
-                        {typeof t.delta === 'number' ? `${t.delta >= 0 ? '+' : ''}${t.delta.toFixed(1)}` : t.delta}
-                      </span>
-                    )}
-                  </div>
-                  {t.note && <div className="text-[11px] text-dp-muted mt-1">{t.note}</div>}
-                </div>
-              ))}
-            </div>
-            {seasonLag && (
-              <p data-testid="season-lag-note" className="text-[11px] text-dp-muted">
-                The {phase.lastCompleteSeason} season is over. These tiles compare {mostRecentSeason} with {mostRecentSeason + 1} until Sleeper rolls over to {phase.lastCompleteSeason + 1}.
-              </p>
-            )}
-
-            {/* Career PPG chart */}
-            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-              <div className="flex justify-between items-baseline mb-4">
-                <span className="text-[13px] font-semibold text-dp-text">Career PPG · projection band</span>
-                {/* PROVISIONAL(mock-copy): reworded from the mock's "next season 22.1 ±3.4" —
-                    that phrasing reads as a projection interval, which this app doesn't
-                    compute. ±sd here is the historical per-game SD (Floor-risk tile). */}
-                <span className="text-xs text-dp-muted">
-                  career avg {careerAvgPPG.toFixed(1)} · {projection?.inSeason ? 'rest of season' : inSeasonLayout ? `${projNextSeason} projection` : 'next season'} {projection?.projectedPPG != null ? projection.projectedPPG.toFixed(1) : '—'} · ±{floorRiskSd != null ? floorRiskSd.toFixed(1) : '—'} per-game SD
-                </span>
-              </div>
-              {chartBars.length === 0 ? (
-                <p className="text-xs text-dp-muted italic">No season history available.</p>
-              ) : (
-                <div className="flex items-end gap-2.5 h-[200px]">
-                  {chartBars.map(b => (
-                    <div key={b.key} className="flex-1 flex flex-col items-center gap-1.5">
-                      <span className="font-dp-mono text-[11px] text-dp-text-4">{b.value.toFixed(1)}</span>
-                      <div
-                        className={`w-full rounded-t-[5px] rounded-b-[2px] ${
-                          b.kind === 'projection' ? 'bg-dp-proj' : b.kind === 'latest' ? 'bg-dp-up' : 'bg-dp-slate'
-                        }`}
-                        style={{ height: `${Math.max(4, Math.round((b.value / maxBarValue) * 150))}px` }}
-                      />
-                      <span className="text-[11px] text-dp-muted">{b.label}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
 
-          {/* ── Right rail — scoped to §overview, scrolls away with it. Its overflow-y-auto is
-              dropped: once it sits inside the scrolling band its height is content-driven, so
-              that property could never fire and would only invite a nested scrollbar. ────── */}
-          <div className="w-full dpwide:w-[300px] shrink-0 dpwide:border-l border-dp-border bg-dp-chrome px-5 py-[22px] flex flex-col gap-[18px]">
-            <div>
-              <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2">POSITION IN PORTFOLIO</div>
-              <div className="flex items-baseline gap-2 mt-2.5">
-                <span className="font-dp-mono text-[26px] font-semibold text-dp-text">
-                  {portfolioShare != null ? `${portfolioShare.toFixed(1)}%` : '—'}
-                </span>
-              </div>
-              <div className="text-xs text-dp-muted leading-relaxed mt-1.5">
-                {portfolioShare != null
-                  ? "Share of your roster's total market value."
-                  : isMine ? 'Market value unavailable.' : 'Not on your roster.'}
-              </div>
-            </div>
-
-            {badges.length > 0 && (
-              <>
-                <div className="h-px bg-dp-border" />
-                <div>
-                  <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2 mb-2.5">SIGNALS</div>
-                  <div className="flex flex-col gap-2">
-                    {badges.map(b => (
-                      <div key={b.key} className="flex gap-2.5 items-start">
-                        <span className={`w-[5px] h-[5px] rounded-full mt-1.5 shrink-0 ${TONE_DOT[b.tone]}`} />
-                        <div>
-                          <div className="text-xs font-semibold text-dp-text-strong">{b.label}</div>
-                          <div className="text-[11px] text-dp-muted leading-relaxed">{b.body}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+          {/* A sibling of the main column, never inside it: from dpwide it has its own scroll and does
+              not move with the main column; below, it stacks underneath. */}
+          <div data-testid="overview-rail" className="w-full dpwide:w-[300px] shrink-0 dpwide:border-l border-dp-border bg-dp-chrome px-5 py-[22px] flex flex-col gap-[18px] dpwide:overflow-y-auto">
+            {inSeasonLayout && (
+              <div data-testid="rail-sofar">
+                <div className="text-[11px]">
+                  {/* The label classes sit on the trigger, not the row, so the popover panel does not inherit uppercase mono. */}
+                  <DefinitionPopover term={GLOSSARY[TILE_GLOSSARY_IDS.sofar].label} gloss={GLOSSARY[TILE_GLOSSARY_IDS.sofar].definition}>
+                    <span className="font-dp-mono tracking-[0.08em] text-dp-muted uppercase">{`${phase.liveSeason} SO FAR`}</span>
+                  </DefinitionPopover>
                 </div>
-              </>
+                <div className="flex items-baseline gap-1.5 mt-1.5">
+                  <span className="font-dp-mono text-[21px] font-semibold text-dp-text">{soFar ? soFar.ppg.toFixed(1) : '—'}</span>
+                </div>
+                <div className="text-[11px] text-dp-muted mt-1">
+                  {soFar
+                    ? <>{soFar.posRank != null && <><RankPair prefix={player.position} rank={soFar.posRank} rankPpg={soFar.posRankPpg} />{' · '}</>}{soFar.games} G</>
+                    : liveReady ? 'No games yet' : 'Weekly stats not loaded'}
+                </div>
+              </div>
             )}
 
-            <div className="h-px bg-dp-border" />
-            <div>
+            <div data-testid="rank-rail">
               <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2 mb-2.5">
                 {inSeasonLayout ? `RANK · ${phase.liveSeason} SO FAR` : mostRecentSeason != null ? `RANK · ${mostRecentSeason}` : 'RANK'}
               </div>
@@ -691,248 +652,330 @@ export function PlayerDetailModal({
               </div>
               )}
             </div>
-          </div>
-        </section>
 
-        {/* ── §game-log: per-position production, one row per game (dp-v2 Slice 4a) ────────── */}
-        <section id="game-log" data-section-id="game-log" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <div className="flex items-baseline justify-between gap-3 mb-3.5">
-              <div className="text-[13px] font-semibold text-dp-text">Game log</div>
-              {gameLogSeasons.length > 1 && (
-                <select
-                  data-testid="game-log-season"
-                  aria-label="Game log season"
-                  value={gameLogSeason}
-                  onChange={e => setPickedGameLogSeason(Number(e.target.value))}
-                  className="font-dp-mono text-[11px] bg-dp-chip text-dp-text-2 border border-dp-border rounded-md px-2 py-1"
-                >
-                  {gameLogSeasons.map(s => (
-                    <option key={s} value={s}>
-                      {s === liveSeason && !phase?.liveSeasonComplete ? `${s} · so far` : String(s)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-            {isLiveLog ? (
-              <LiveGameLogSection
-                weeklyResult={liveWeeklyRows}
-                scheduleResult={nflScheduleByYear?.[liveSeason]}
-                playerId={playerId}
-                position={player.position}
-                season={gameLogSeason}
-                playerTeam={player.team}
-                scoringSettings={scoringSettings}
-                playerName={player.full_name}
-              />
-            ) : (
-              <GameLogSection
-                careerStats={careerStats}
-                gameLogsResult={gameLogsResult}
-                scheduleResult={nflScheduleResult}
-                playerId={playerId}
-                position={player.position}
-                season={gameLogSeason}
-                playerName={player.full_name}
-                isRookie={dynastyScore.isRookie ?? false}
-                loading={onDemandLog && typeof onNeedGameLogSeason === 'function'
-                  && (gameLogsByYear?.[gameLogSeason] === undefined || nflScheduleByYear?.[gameLogSeason] === undefined)}
-              />
-            )}
-          </div>
-        </section>
+            <div className="h-px bg-dp-border" />
+            <AvailabilityRoleSection careerStats={careerStats} playerId={playerId} axisSeasons={axisSeasons} />
 
-        {/* ── §distribution: pooled per-game histogram (dp-v2 Slice 4a) ───────────────────── */}
-        <section id="distribution" data-section-id="distribution" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <div className="text-[13px] font-semibold text-dp-text mb-3.5">Distribution</div>
-            <DistributionSection careerStats={careerStats} playerId={playerId} consistency={consistency} />
+            <div className="h-px bg-dp-border" />
+            <button
+              type="button"
+              data-testid="overview-model-link"
+              onClick={() => setTab('model')}
+              className="text-left text-xs text-dp-muted hover:text-dp-text-2"
+            >
+              Model view → dynasty score, projection, drivers and signals
+            </button>
           </div>
-        </section>
+        </div>
+      )}
 
-        {/* ── §usage: per-position usage & efficiency, existing derivations only (Slice 4b) ── */}
-        <section id="usage" data-section-id="usage" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <div className="text-[13px] font-semibold text-dp-text mb-3.5">Usage &amp; efficiency</div>
-            <UsageEfficiencySection
-              careerStats={careerStats}
-              playersMap={playersMap}
-              playerId={playerId}
-              position={player.position}
-              axisSeasons={axisSeasons}
-              playerRows={playerRows}
-              gameLogsByYear={gameLogsByYear}
-              currentSeasonTotals={currentSeasonTotals}
-              liveUsable={liveUsable}
-              liveLabel={liveLabel}
-              liveSeasonComplete={!!phase?.liveSeasonComplete}
-            />
-            {IN_SEASON_POSITIONS.includes(player.position) && (
-              <div data-testid="usage-opp-live" className="mt-4 pt-3 border-t border-dp-border flex items-baseline gap-3">
-                <DefinitionPopover term="In-season Opp/G" gloss="Opportunities per game — QB: pass attempts + carries; RB/WR/TE: carries + targets. Before: the most recent of the last three seasons with 4+ games. Now: this season so far. The same numbers as Market's Model view.">
-                  <span className="text-xs text-dp-text-2 w-[112px] inline-block truncate text-left">In-season Opp/G</span>
-                </DefinitionPopover>
-                {inSeasonOpp === undefined ? (
-                  <span className="font-dp-mono text-xs text-dp-muted">— <span className="font-sans text-[11px]">No in-progress season loaded</span></span>
-                ) : oppBeforeAfter(inSeasonOpp) != null ? (
-                  <span className="font-dp-mono text-xs text-dp-text">{oppBeforeAfter(inSeasonOpp)}</span>
-                ) : inSeasonOpp?.newRole ? (
-                  <span className="font-dp-mono text-xs text-dp-text">
-                    {inSeasonOpp.oppNow.toFixed(1)} this season
-                    <span title={NEW_ROLE_TITLE} className="ml-1 font-dp-mono text-[10px] px-1.5 py-0.5 rounded bg-dp-chip text-dp-text-2 whitespace-nowrap">new role</span>
-                  </span>
-                ) : (
-                  <span className="font-dp-mono text-xs text-dp-muted">—</span>
+      {tab === 'game-log' && (
+        <div role="tabpanel" data-testid="body-panel-game-log" className="md:flex-1 md:min-h-0 md:overflow-y-auto pt-5">
+          <div className="px-7 pb-6">
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div className="flex items-baseline justify-between gap-3 mb-3.5">
+                <div className="text-[13px] font-semibold text-dp-text">Game log</div>
+                {gameLogSeasons.length > 1 && (
+                  <select
+                    data-testid="game-log-season"
+                    aria-label="Game log season"
+                    value={gameLogSeason}
+                    onChange={e => setPickedGameLogSeason(Number(e.target.value))}
+                    className="font-dp-mono text-[11px] bg-dp-chip text-dp-text-2 border border-dp-border rounded-md px-2 py-1"
+                  >
+                    {gameLogSeasons.map(s => (
+                      <option key={s} value={s}>
+                        {s === liveSeason && !phase?.liveSeasonComplete ? `${s} · so far` : String(s)}
+                      </option>
+                    ))}
+                  </select>
                 )}
               </div>
-            )}
-          </div>
-        </section>
-
-        {/* ── §availability: games-played grid (Slice 4b) ─────────────────────────────────── */}
-        <section id="availability" data-section-id="availability" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <div className="text-[13px] font-semibold text-dp-text mb-3.5">Availability &amp; role</div>
-            <AvailabilityRoleSection
-              careerStats={careerStats}
-              playerId={playerId}
-              axisSeasons={axisSeasons}
-            />
-          </div>
-        </section>
-
-        {/* ── §depth: the team's depth chart, the team page's own component ──────────────── */}
-        <section id="depth" data-section-id="depth" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <DepthSection
-              playerId={playerId}
-              team={player.team}
-              playersMap={playersMap}
-              rosterTeams={rosterTeams}
-              myTeamName={myTeamName}
-              playerRows={playerRows}
-              careerStats={careerStats}
-              currentSeasonTotals={currentSeasonTotals}
-              liveUsable={liveUsable}
-              liveWeeklyRows={liveWeeklyRows}
-              scoringSettings={scoringSettings}
-              gameLogsByYear={gameLogsByYear}
-              oline={oline}
-              onNeedOline={onNeedOline}
-              onOpenPlayerDetail={onOpenPlayerDetail}
-              liveSeason={nflState?.season ? parseInt(nflState.season, 10) : null}
-            />
-          </div>
-        </section>
-
-        {/* ── §environment: team-level context, player's own axis (dp-v2 Slice 4c) ─────────── */}
-        <section id="environment" data-section-id="environment" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <div className="text-[13px] font-semibold text-dp-text mb-3.5">Environment</div>
-            <EnvironmentSection
-              careerStats={careerStats}
-              teamContextByYear={teamContextByYear}
-              playerId={playerId}
-              envAxisSeasons={envAxisSeasons}
-            />
-          </div>
-        </section>
-
-        {/* ── §drivers: What drives the score (card title carries the heading — §2.0) ──────── */}
-        <section id="drivers" data-section-id="drivers" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <div className="text-[13px] font-semibold text-dp-text mb-1">What drives the score</div>
-            <p className="text-[11px] text-dp-muted mb-3.5">Relative contribution — bars don't sum to the score.</p>
-            {driverRows.length === 0 ? (
-              dynastyScore.signals?.isProspect ? (
-                // Prospect path: components are deliberately null, not missing — the score
-                // comes from draft capital x age x market value (computeProspectScore), not
-                // the five weighted veteran components. Every other components:null path below
-                // keeps the generic "not available" copy, which is honest for those — they are
-                // genuine data gaps (unproven vet / stale data / non-finite / non-skill
-                // position), not a modelling choice.
-                //
-                // draftCapital is THIS LEAGUE'S rookie-draft pick (App.jsx builds it from
-                // getDraftPicks(rookieDraft.draft_id)), NOT the NFL draft slot — see CLAUDE.md's
-                // "Intentional divergence" invariant. It must stay labelled as such: a bare
-                // "Drafted Round 1, Pick 3" reads as an NFL draft position and can contradict it.
-                <p className="text-xs text-dp-muted italic">
-                  Scored on the prospect path — draft capital and market value, not the weighted components below.
-                  {dynastyScore.signals?.draftCapital != null && (
-                    <> League rookie draft: Round {dynastyScore.signals.draftCapital.round}, Pick {dynastyScore.signals.draftCapital.pick}.</>
-                  )}
-                </p>
+              {isLiveLog ? (
+                <LiveGameLogSection
+                  weeklyResult={liveWeeklyRows}
+                  scheduleResult={nflScheduleByYear?.[liveSeason]}
+                  playerId={playerId}
+                  position={player.position}
+                  season={gameLogSeason}
+                  playerTeam={player.team}
+                  scoringSettings={scoringSettings}
+                  playerName={player.full_name}
+                />
               ) : (
-                <p className="text-xs text-dp-muted italic">Component breakdown not available for this player.</p>
-              )
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                {driverRows.map(d => (
-                  <div key={d.key}>
-                    <div className="flex items-center gap-2.5 text-xs">
-                      <span className="w-[104px] text-dp-muted shrink-0">{d.label}</span>
-                      <div className="flex-1 bg-dp-border-row rounded-[3px] h-1.5 overflow-hidden">
-                        <div className="h-1.5 rounded-[3px] bg-dp-up" style={{ width: `${Math.max(0, Math.min(100, d.value))}%` }} />
-                      </div>
-                      <span className="font-dp-mono w-[26px] text-right text-dp-text">{d.value}</span>
-                      <span className="font-dp-mono w-[30px] text-right text-dp-muted-2 text-[11px]">{Math.round(d.weight * 100)}%</span>
+                <GameLogSection
+                  careerStats={careerStats}
+                  gameLogsResult={gameLogsResult}
+                  scheduleResult={nflScheduleResult}
+                  playerId={playerId}
+                  position={player.position}
+                  season={gameLogSeason}
+                  playerName={player.full_name}
+                  isRookie={dynastyScore.isRookie ?? false}
+                  loading={onDemandLog && typeof onNeedGameLogSeason === 'function'
+                    && (gameLogsByYear?.[gameLogSeason] === undefined || nflScheduleByYear?.[gameLogSeason] === undefined)}
+                />
+              )}
+            </div>
+          </div>
+          <div className="px-7 pb-6">
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div className="text-[13px] font-semibold text-dp-text mb-3.5">Distribution</div>
+              <DistributionSection careerStats={careerStats} playerId={playerId} consistency={consistency} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'usage' && (
+        <div role="tabpanel" data-testid="body-panel-usage" className="md:flex-1 md:min-h-0 md:overflow-y-auto pt-5">
+          <div className="px-7 pb-6">
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div className="text-[13px] font-semibold text-dp-text mb-3.5">Usage &amp; efficiency</div>
+              <UsageEfficiencySection
+                careerStats={careerStats}
+                playersMap={playersMap}
+                playerId={playerId}
+                position={player.position}
+                axisSeasons={axisSeasons}
+                playerRows={playerRows}
+                gameLogsByYear={gameLogsByYear}
+                currentSeasonTotals={currentSeasonTotals}
+                liveUsable={liveUsable}
+                liveLabel={liveLabel}
+                liveSeasonComplete={!!phase?.liveSeasonComplete}
+              />
+              {IN_SEASON_POSITIONS.includes(player.position) && (
+                <div data-testid="usage-opp-live" className="mt-4 pt-3 border-t border-dp-border flex items-baseline gap-3">
+                  <DefinitionPopover term="In-season Opp/G" gloss="Opportunities per game — QB: pass attempts + carries; RB/WR/TE: carries + targets. Before: the most recent of the last three seasons with 4+ games. Now: this season so far. The same numbers as Market's Model view.">
+                    <span className="text-xs text-dp-text-2 w-[112px] inline-block truncate text-left">In-season Opp/G</span>
+                  </DefinitionPopover>
+                  {inSeasonOpp === undefined ? (
+                    <span className="font-dp-mono text-xs text-dp-muted">— <span className="font-sans text-[11px]">No in-progress season loaded</span></span>
+                  ) : oppBeforeAfter(inSeasonOpp) != null ? (
+                    <span className="font-dp-mono text-xs text-dp-text">{oppBeforeAfter(inSeasonOpp)}</span>
+                  ) : inSeasonOpp?.newRole ? (
+                    <span className="font-dp-mono text-xs text-dp-text">
+                      {inSeasonOpp.oppNow.toFixed(1)} this season
+                      <span title={NEW_ROLE_TITLE} className="ml-1 font-dp-mono text-[10px] px-1.5 py-0.5 rounded bg-dp-chip text-dp-text-2 whitespace-nowrap">new role</span>
+                    </span>
+                  ) : (
+                    <span className="font-dp-mono text-xs text-dp-muted">—</span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'team' && (
+        <div role="tabpanel" data-testid="body-panel-team" className="md:flex-1 md:min-h-0 md:overflow-y-auto pt-5">
+          <div className="px-7 pb-6">
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <DepthSection
+                playerId={playerId}
+                team={player.team}
+                playersMap={playersMap}
+                rosterTeams={rosterTeams}
+                myTeamName={myTeamName}
+                playerRows={playerRows}
+                careerStats={careerStats}
+                currentSeasonTotals={currentSeasonTotals}
+                liveUsable={liveUsable}
+                liveWeeklyRows={liveWeeklyRows}
+                scoringSettings={scoringSettings}
+                gameLogsByYear={gameLogsByYear}
+                oline={oline}
+                onNeedOline={onNeedOline}
+                onOpenPlayerDetail={onOpenPlayerDetail}
+                liveSeason={nflState?.season ? parseInt(nflState.season, 10) : null}
+              />
+            </div>
+          </div>
+          <div className="px-7 pb-6">
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div className="text-[13px] font-semibold text-dp-text mb-3.5">Environment</div>
+              <EnvironmentSection
+                careerStats={careerStats}
+                teamContextByYear={teamContextByYear}
+                playerId={playerId}
+                envAxisSeasons={envAxisSeasons}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'model' && (
+        <div role="tabpanel" data-testid="body-panel-model" className="md:flex-1 md:min-h-0 md:overflow-y-auto pt-5">
+          <div className="px-7 pb-6 flex flex-col gap-5">
+            <div data-testid="model-figures" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div className="text-[13px] font-semibold text-dp-text mb-3.5">Model</div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+                {tiles.map(t => (
+                  <div key={t.key} data-testid={`tile-${t.key}`}>
+                    <div className="text-[11px]">
+                      {/* The label classes sit on the trigger, not the row, so the popover panel does not inherit uppercase mono. */}
+                      <DefinitionPopover term={GLOSSARY[t.glossaryId].label} gloss={GLOSSARY[t.glossaryId].definition}>
+                        <span className="font-dp-mono tracking-[0.08em] text-dp-muted uppercase">{t.label}</span>
+                      </DefinitionPopover>
+                      <span className="font-dp-mono tracking-[0.08em] text-dp-muted uppercase">{t.labelMarker}</span>
                     </div>
-                    <div className="text-[11px] text-dp-muted ml-[114px] mt-0.5">{d.note}</div>
+                    <div className="flex items-baseline gap-1.5 mt-1.5">
+                      <span className="font-dp-mono text-[21px] font-semibold text-dp-text">{t.value}</span>
+                      {t.delta != null && (
+                        <span className={`text-xs font-semibold ${t.deltaClass}`}>
+                          {typeof t.delta === 'number' ? `${t.delta >= 0 ? '+' : ''}${t.delta.toFixed(1)}` : t.delta}
+                        </span>
+                      )}
+                    </div>
+                    {t.note && <div className="text-[11px] text-dp-muted mt-1">{t.note}</div>}
                   </div>
                 ))}
               </div>
+            </div>
+            {seasonLag && (
+              <p data-testid="season-lag-note" className="text-[11px] text-dp-muted">
+                The {phase.lastCompleteSeason} season is over. These tiles compare {mostRecentSeason} with {mostRecentSeason + 1} until Sleeper rolls over to {phase.lastCompleteSeason + 1}.
+              </p>
             )}
-          </div>
-        </section>
 
-        {/* ── §why-next: Why next season, including the career-comps block ───────────────── */}
-        <section id="why-next" data-section-id="why-next" ref={setSectionRef} className="scroll-mt-4 px-7 pb-6">
-          <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-            <div className="text-[13px] font-semibold text-dp-text mb-3.5">Why next season</div>
-            {!hasAdjustmentChips && !hasComps ? (
-              <p className="text-xs text-dp-muted italic">No projection detail available yet.</p>
-            ) : (
-              <>
-                {hasAdjustmentChips && (
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {projection.adjustmentSummary.map((text, i) => (
-                      <span key={i} className="text-xs px-2.5 py-1 rounded-[7px] bg-dp-chip text-dp-text-2 border border-dp-border">
-                        {text}
-                      </span>
+            <CareerPpgChart
+              testId="career-chart-model"
+              title="Career PPG · projection band"
+              // PROVISIONAL(mock-copy): reworded from the mock's "next season 22.1 ±3.4" —
+              // that phrasing reads as a projection interval, which this app doesn't
+              // compute. ±sd here is the historical per-game SD (Floor-risk tile).
+              caption={`career avg ${careerAvgPPG.toFixed(1)} · ${projection?.inSeason ? 'rest of season' : inSeasonLayout ? `${projNextSeason} projection` : 'next season'} ${projection?.projectedPPG != null ? projection.projectedPPG.toFixed(1) : '—'} · ±${floorRiskSd != null ? floorRiskSd.toFixed(1) : '—'} per-game SD`}
+              bars={chartBars}
+            />
+
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div className="text-[13px] font-semibold text-dp-text mb-1">What drives the score</div>
+              <p className="text-[11px] text-dp-muted mb-3.5">Relative contribution — bars don't sum to the score.</p>
+              {driverRows.length === 0 ? (
+                dynastyScore.signals?.isProspect ? (
+                  // Prospect path: components are deliberately null, not missing — the score
+                  // comes from draft capital x age x market value (computeProspectScore), not
+                  // the five weighted veteran components. Every other components:null path below
+                  // keeps the generic "not available" copy, which is honest for those — they are
+                  // genuine data gaps (unproven vet / stale data / non-finite / non-skill
+                  // position), not a modelling choice.
+                  //
+                  // draftCapital is THIS LEAGUE'S rookie-draft pick (App.jsx builds it from
+                  // getDraftPicks(rookieDraft.draft_id)), NOT the NFL draft slot — see CLAUDE.md's
+                  // "Intentional divergence" invariant. It must stay labelled as such: a bare
+                  // "Drafted Round 1, Pick 3" reads as an NFL draft position and can contradict it.
+                  <p className="text-xs text-dp-muted italic">
+                    Scored on the prospect path — draft capital and market value, not the weighted components below.
+                    {dynastyScore.signals?.draftCapital != null && (
+                      <> League rookie draft: Round {dynastyScore.signals.draftCapital.round}, Pick {dynastyScore.signals.draftCapital.pick}.</>
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-xs text-dp-muted italic">Component breakdown not available for this player.</p>
+                )
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {driverRows.map(d => (
+                    <div key={d.key}>
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <span className="w-[104px] text-dp-muted shrink-0">{d.label}</span>
+                        <div className="flex-1 bg-dp-border-row rounded-[3px] h-1.5 overflow-hidden">
+                          <div className="h-1.5 rounded-[3px] bg-dp-up" style={{ width: `${Math.max(0, Math.min(100, d.value))}%` }} />
+                        </div>
+                        <span className="font-dp-mono w-[26px] text-right text-dp-text">{d.value}</span>
+                        <span className="font-dp-mono w-[30px] text-right text-dp-muted-2 text-[11px]">{Math.round(d.weight * 100)}%</span>
+                      </div>
+                      <div className="text-[11px] text-dp-muted ml-[114px] mt-0.5">{d.note}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {badges.length > 0 && (
+              <div data-testid="model-signals" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+                <div>
+                  <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2 mb-2.5">SIGNALS</div>
+                  <div className="flex flex-col gap-2">
+                    {badges.map(b => (
+                      <div key={b.key} className="flex gap-2.5 items-start">
+                        <span className={`w-[5px] h-[5px] rounded-full mt-1.5 shrink-0 ${TONE_DOT[b.tone]}`} />
+                        <div>
+                          <div className="text-xs font-semibold text-dp-text-strong">{b.label}</div>
+                          <div className="text-[11px] text-dp-muted leading-relaxed">{b.body}</div>
+                        </div>
+                      </div>
                     ))}
                   </div>
-                )}
-                {hasComps && (
-                  <>
-                    <div className="text-[13px] font-semibold text-dp-text mt-5 mb-3">Closest career comps</div>
-                    <div className="flex flex-col gap-2.5">
-                      {comps.map(c => {
-                        const n = Math.min(c.theirSubsequentSeasons.length, 2)
-                        const avgPPG = n > 0
-                          ? (c.theirSubsequentSeasons.slice(0, 2).reduce((a, b) => a + b, 0) / n) * (positionPeakPPG?.[player.position] ?? 20)
-                          : null
-                        return (
-                          <div key={c.player_id} className="flex items-center gap-3">
-                            <span className="text-xs w-[130px] text-dp-text-2 truncate">{c.full_name}</span>
-                            <div className="flex-1 h-[5px] rounded-[3px] bg-dp-border-row overflow-hidden">
-                              <div className="h-[5px] rounded-[3px] bg-dp-up" style={{ width: `${c.similarity}%` }} />
-                            </div>
-                            <span className="font-dp-mono text-[11px] text-dp-muted w-[34px] text-right">{c.similarity}%</span>
-                            <span className="text-[11px] text-dp-muted w-[96px] text-right">
-                              {avgPPG != null ? `${avgPPG.toFixed(1)} PPG next ${n}` : '—'}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </>
-                )}
-              </>
+                </div>
+              </div>
             )}
+
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div className="text-[13px] font-semibold text-dp-text mb-3.5">Why next season</div>
+              {!hasAdjustmentChips && !hasComps ? (
+                <p className="text-xs text-dp-muted italic">No projection detail available yet.</p>
+              ) : (
+                <>
+                  {hasAdjustmentChips && (
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {projection.adjustmentSummary.map((text, i) => (
+                        <span key={i} className="text-xs px-2.5 py-1 rounded-[7px] bg-dp-chip text-dp-text-2 border border-dp-border">
+                          {text}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {hasComps && (
+                    <>
+                      <div className="text-[13px] font-semibold text-dp-text mt-5 mb-3">Closest career comps</div>
+                      <div className="flex flex-col gap-2.5">
+                        {comps.map(c => {
+                          const n = Math.min(c.theirSubsequentSeasons.length, 2)
+                          const avgPPG = n > 0
+                            ? (c.theirSubsequentSeasons.slice(0, 2).reduce((a, b) => a + b, 0) / n) * (positionPeakPPG?.[player.position] ?? 20)
+                            : null
+                          return (
+                            <div key={c.player_id} className="flex items-center gap-3">
+                              <span className="text-xs w-[130px] text-dp-text-2 truncate">{c.full_name}</span>
+                              <div className="flex-1 h-[5px] rounded-[3px] bg-dp-border-row overflow-hidden">
+                                <div className="h-[5px] rounded-[3px] bg-dp-up" style={{ width: `${c.similarity}%` }} />
+                              </div>
+                              <span className="font-dp-mono text-[11px] text-dp-muted w-[34px] text-right">{c.similarity}%</span>
+                              <span className="text-[11px] text-dp-muted w-[96px] text-right">
+                                {avgPPG != null ? `${avgPPG.toFixed(1)} PPG next ${n}` : '—'}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+              <div>
+                <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2">POSITION IN PORTFOLIO</div>
+                <div className="flex items-baseline gap-2 mt-2.5">
+                  <span className="font-dp-mono text-[26px] font-semibold text-dp-text">
+                    {portfolioShare != null ? `${portfolioShare.toFixed(1)}%` : '—'}
+                  </span>
+                </div>
+                <div className="text-xs text-dp-muted leading-relaxed mt-1.5">
+                  {portfolioShare != null
+                    ? "Share of your roster's total market value."
+                    : isMine ? 'Market value unavailable.' : 'Not on your roster.'}
+                </div>
+              </div>
+            </div>
           </div>
-        </section>
-      </div>
+        </div>
+      )}
     </div>
   )
 }

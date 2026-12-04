@@ -14,12 +14,6 @@ afterEach(cleanup)
 // jsdom implements neither IntersectionObserver nor Element.scrollIntoView — both are used by
 // the section-index highlight/scroll mechanism (dp-v2 Slice 3, task file §5). Stub both here so
 // mounting the body doesn't throw.
-vi.stubGlobal('IntersectionObserver', class {
-  observe() {}
-  disconnect() {}
-})
-Element.prototype.scrollIntoView = vi.fn()
-
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
@@ -216,6 +210,14 @@ function renderModal(playerId, { myTeamName = 'My Team', contextOverrides = {}, 
   )
 }
 
+const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
+// Opens the Model tab straight after rendering — the model figures, signals, drivers and comps.
+const renderModel = (playerId, opts) => {
+  const utils = renderModal(playerId, opts)
+  openTab('model')
+  return utils
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -226,11 +228,11 @@ describe('PlayerDetailModal', () => {
     expect(screen.getAllByText('Wide Receiver One').length).toBeGreaterThan(0)
     expect(screen.getAllByText('WR').length).toBeGreaterThan(0)
     // the team text now lives inside a <Link>, so match the meta line by its full textContent
-    expect(screen.getByText((_, el) => el.className.includes('text-[13px]') && /26.*DAL.*Year 6.*Owned by you/.test(el.textContent))).toBeInTheDocument()
+    expect(screen.getByText((_, el) => el.className.includes('text-[13px]') && /DAL.*Age 26.*Year 6.*Owned by you/.test(el.textContent))).toBeInTheDocument()
   })
 
   it('renders the four tiles with real values', () => {
-    renderModal('p1')
+    renderModel('p1')
     expect(screen.getByTestId('tile-dynasty').textContent).toContain('82')
     expect(screen.getByTestId('tile-dynasty').textContent).toContain('Elite')
     expect(screen.getByTestId('tile-market').textContent).toContain('7,200')
@@ -242,7 +244,7 @@ describe('PlayerDetailModal', () => {
   it('a scored projection (inSeason) relabels the tile REST OF SEASON with the prior → after n G note, and the caption/bar say rest of season', () => {
     const scored = { ...seasonProjections, p1: { ...seasonProjections.p1, projectedPPG: 18.7,
       inSeason: { n: 3, ros: { prior: 20.5, value: 18.7, weight: 0.5, k: 3 } } } }
-    renderModal('p1', { contextOverrides: { seasonProjections: scored } })
+    renderModel('p1', { contextOverrides: { seasonProjections: scored } })
     const tile = screen.getByTestId('tile-next').textContent
     expect(tile).toContain('REST OF SEASON')
     expect(tile).not.toContain('NEXT SEASON')
@@ -257,7 +259,7 @@ describe('PlayerDetailModal', () => {
     const scored = { ...seasonProjections, p1: { ...seasonProjections.p1, projectedPPG: 6.6,
       inSeason: { n: 7, ros: { prior: 6, k: 3, weight: 0.4, value: 6.63 },
         start: { kind: 'backup', fraction: 0.4, expected: 4, remaining: 10, pNext: 0.3, starts: 2, seasonPoints: 55.5, starterPrior: 15, starterValue: 16.58, priorSource: 'live' } } } }
-    renderModal('p1', { contextOverrides: { seasonProjections: scored } })
+    renderModel('p1', { contextOverrides: { seasonProjections: scored } })
     const tile = screen.getByTestId('tile-next').textContent
     expect(tile).toContain('REST OF SEASON')
     expect(tile).toContain('PPG · starter 16.6 × 40% of 10 games left · 2 starts')
@@ -266,7 +268,7 @@ describe('PlayerDetailModal', () => {
   })
 
   it('an unscored projection keeps NEXT SEASON and the games-projected note', () => {
-    renderModal('p1')
+    renderModel('p1')
     const tile = screen.getByTestId('tile-next').textContent
     expect(tile).toContain('NEXT SEASON')
     expect(tile).toContain('PPG · 16 games projected')
@@ -274,12 +276,12 @@ describe('PlayerDetailModal', () => {
   })
 
   it('Floor-risk tile shows only ±sd — no Low/Med/High word', () => {
-    renderModal('p1')
+    renderModel('p1')
     expect(screen.queryByText(/^(Low|Med|High)$/)).not.toBeInTheDocument()
   })
 
   it('omits the comps block when comps is empty (no candidates at p1\'s position)', () => {
-    renderModal('p1')
+    renderModel('p1')
     expect(screen.queryByText('Closest career comps')).not.toBeInTheDocument()
   })
 
@@ -289,17 +291,17 @@ describe('PlayerDetailModal', () => {
 
   // Brief G — each overview tile label opens its glossary definition.
   it('7. tile labels open their glossary definitions; an in-season projection points the next tile at the rest-of-season entry', () => {
-    renderModal('p1')
+    renderModel('p1')
     fireEvent.click(within(screen.getByTestId('tile-dynasty')).getByRole('button', { name: 'DYNASTY SCORE' }))
     expect(screen.getByRole('dialog').textContent).toContain(GLOSSARY.dynastyScore.definition)
     cleanup()
-    renderModal('p1')
+    renderModel('p1')
     fireEvent.click(within(screen.getByTestId('tile-next')).getByRole('button', { name: 'NEXT SEASON' }))
     expect(screen.getByRole('dialog').textContent).toContain(GLOSSARY.projectedPPG.definition)
     cleanup()
     const scored = { ...seasonProjections, p1: { ...seasonProjections.p1, projectedPPG: 18.7,
       inSeason: { n: 3, ros: { prior: 20.5, value: 18.7, weight: 0.5, k: 3 } } } }
-    renderModal('p1', { contextOverrides: { seasonProjections: scored } })
+    renderModel('p1', { contextOverrides: { seasonProjections: scored } })
     fireEvent.click(within(screen.getByTestId('tile-next')).getByRole('button', { name: 'REST OF SEASON' }))
     expect(screen.getByRole('dialog').textContent).toContain(GLOSSARY.projectedPPGRos.definition)
   })
@@ -311,90 +313,87 @@ describe('PlayerDetailModal', () => {
     expect(screen.getByText('Ghost Player')).toBeInTheDocument()
     expect(screen.getByText('No dynasty data available for this player.')).toBeInTheDocument()
     expect(screen.queryByText('DYNASTY SCORE')).not.toBeInTheDocument()
+    // The header stands without a model row: no tabs, no panels, no guessed owner.
+    expect(screen.getByTestId('popup-header')).toBeInTheDocument()
+    expect(screen.getByTestId('fact-strip')).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('tabpanel')).toBeNull()
+    expect(screen.queryByText(/Unowned|Owned by/)).toBeNull()
   })
 
   it('null dynastyScore.components: one explanatory line, not five bars', () => {
-    renderModal('p2')
+    renderModel('p2')
     expect(screen.getByText('Component breakdown not available for this player.')).toBeInTheDocument()
     expect(screen.queryByText('Age-adjusted')).not.toBeInTheDocument()
   })
 
   it('null dynastyScore.signals: SIGNALS rail section omitted', () => {
-    renderModal('p3')
+    renderModel('p3')
     expect(screen.queryByText('SIGNALS')).not.toBeInTheDocument()
   })
 
   // ── second-year-reporting fix: null-components copy (§3.2) ─────────────────
 
   it('prospect path (signals.isProspect): drivers copy explains the modelling choice, not the generic "not available" text', () => {
-    renderModal('p8')
+    renderModel('p8')
     expect(screen.getByText(/Scored on the prospect path/)).toBeInTheDocument()
     expect(screen.queryByText('Component breakdown not available for this player.')).not.toBeInTheDocument()
   })
 
   it('prospect path with draftCapital: the draft slot is shown', () => {
-    renderModal('p8')
+    renderModel('p8')
     expect(screen.getByText(/Round 1, Pick 12/)).toBeInTheDocument()
   })
 
   it('null signals entirely (non-skill position, p3) does not throw on signals?.isProspect and keeps the generic copy', () => {
-    renderModal('p3')
+    renderModel('p3')
     expect(screen.getByText('Component breakdown not available for this player.')).toBeInTheDocument()
   })
 
   it('null projection: Next-season tile shows "—", no projection bar, chips omitted', () => {
-    renderModal('p4')
+    renderModel('p4')
     expect(screen.getByTestId('tile-next').textContent).toContain('—')
     expect(screen.queryByText(/'\d\d proj/)).not.toBeInTheDocument()
   })
 
   it('null ktcValue: Market value tile shows "—"', () => {
-    renderModal('p5')
+    renderModel('p5')
     expect(screen.getByTestId('tile-market').textContent).toContain('—')
   })
 
   it('computeConsistency === null: Floor risk shows "—"', () => {
-    renderModal('p6')
+    renderModel('p6')
     expect(screen.getByTestId('tile-floor').textContent).toContain('—')
   })
 
   it('computeConsistency non-null but sd === null: Floor risk shows "—" (null-object check alone would miss this)', () => {
-    renderModal('p7')
+    renderModel('p7')
     expect(screen.getByTestId('tile-floor').textContent).toContain('—')
   })
 
   it('POSITION IN PORTFOLIO reads "—" with a not-yours note when the player is not the user\'s', () => {
-    renderModal('p4')
+    renderModel('p4')
     expect(screen.getByText('Not on your roster.')).toBeInTheDocument()
   })
 
   it('POSITION IN PORTFOLIO computes a real share when the player is the user\'s', () => {
-    renderModal('p1')
+    renderModel('p1')
     expect(screen.getByText("Share of your roster's total market value.")).toBeInTheDocument()
   })
 
-  // ── Container: sections + index (dp-v2 Slice 3) ────────────────────────────
-  it('renders the three sections with their ids present', () => {
-    const { container } = renderModal('p1')
-    expect(container.querySelector('#overview')).toBeInTheDocument()
-    expect(container.querySelector('#drivers')).toBeInTheDocument()
-    expect(container.querySelector('#why-next')).toBeInTheDocument()
-  })
-
-  it('the right rail\'s three headings still appear', () => {
+  it('the rank rail is on Overview; portfolio share and signals are on Model', () => {
     renderModal('p1')
+    expect(screen.getByText('RANK · 2024')).toBeInTheDocument()
+    expect(screen.queryByText('POSITION IN PORTFOLIO')).toBeNull()
+    expect(screen.queryByText('SIGNALS')).toBeNull()
+    openTab('model')
     expect(screen.getByText('POSITION IN PORTFOLIO')).toBeInTheDocument()
     expect(screen.getByText('SIGNALS')).toBeInTheDocument()
-    expect(screen.getByText('RANK · 2024')).toBeInTheDocument()
   })
 
-  it('the index lists the three section labels', () => {
-    renderModal('p1')
-    expect(screen.getByText('Overview')).toBeInTheDocument()
-    expect(screen.getByText('Score drivers')).toBeInTheDocument()
-    // "Why next season" appears twice by design (§2.0): once as the index label, once as the
-    // existing card's own visible heading in the §why-next body.
-    expect(screen.getAllByText('Why next season').length).toBe(2)
+  it('"Why next season" is a card heading once, on Model', () => {
+    renderModel('p1')
+    expect(screen.getAllByText('Why next season')).toHaveLength(1)
   })
 })
 
@@ -441,7 +440,7 @@ describe('PlayerDetailModal — headshot, position badge and team logo (sleeper-
     // the logo + team text now sit inside the team <Link>; the meta line is that link's parent
     const meta = logo.closest('a').parentElement
     expect(logo.nextSibling.textContent).toBe('DAL')
-    expect(meta.textContent).toBe('24 · DAL · Year 3 · Unowned')
+    expect(meta.textContent).toBe('DAL · Age 24 · Year 3 · Unowned')
   })
 
   it('an existing p<n> player keeps today\'s position chip: no photo, no badge, meta text unchanged', () => {
@@ -450,13 +449,13 @@ describe('PlayerDetailModal — headshot, position badge and team logo (sleeper-
     expect(screen.queryByTestId('headshot-position')).toBeNull()
     const chip = document.querySelector('.w-\\[52px\\].h-\\[52px\\]')
     expect(chip.textContent).toBe('WR')
-    expect(screen.getByTestId('team-logo').closest('a').parentElement.textContent).toBe('26 · DAL · Year 6 · Owned by you')
+    expect(screen.getByTestId('team-logo').closest('a').parentElement.textContent).toBe('DAL · Age 26 · Year 6 · Owned by you')
   })
 })
 
 describe('PlayerDetailModal — two-year-average rank and age caution', () => {
   it('the dynasty tile shows the rank line and keeps the score and label', () => {
-    renderModal('p1')
+    renderModel('p1')
     const tile = screen.getByTestId('tile-dynasty')
     // p1: 2023 16.0, 2024 18.0 PPG (562 pts) vs p7's single 12.0 season (96 pts) → WR1 on both bases
     // (p8 is a prospect, excluded).
@@ -466,11 +465,11 @@ describe('PlayerDetailModal — two-year-average rank and age caution', () => {
     expect(tile.textContent).toContain('3 seasons')
   })
   it('a 35-year-old shows the over marker in the dynasty tile', () => {
-    renderModal('p1', { contextOverrides: { playersMap: { ...playersMap, p1: { ...playersMap.p1, birth_date: '1990-01-01' } } } })
+    renderModel('p1', { contextOverrides: { playersMap: { ...playersMap, p1: { ...playersMap.p1, birth_date: '1990-01-01' } } } })
     expect(screen.getByTestId('tile-dynasty').querySelector('[aria-label*="too high"]')).not.toBeNull()
   })
   it('a 23-year-old veteran shows the under marker', () => {
-    renderModal('p7', { contextOverrides: { playersMap: { ...playersMap, p7: { ...playersMap.p7, birth_date: '2002-09-01' } } } })
+    renderModel('p7', { contextOverrides: { playersMap: { ...playersMap, p7: { ...playersMap.p7, birth_date: '2002-09-01' } } } })
     expect(screen.getByTestId('tile-dynasty').querySelector('[aria-label*="too low"]')).not.toBeNull()
   })
 })
@@ -532,25 +531,25 @@ describe('PlayerDetailModal — ceiling/floor line in the Floor-risk tile (marke
   }
 
   it('reads best WR1 (2023) and worst WR3 (2022) rows for a player ranked 1 and 3', () => {
-    renderModal('cf1', { contextOverrides: { careerStats: cfStats, playersMap: cfMap, playerRows: cfRows } })
+    renderModel('cf1', { contextOverrides: { careerStats: cfStats, playersMap: cfMap, playerRows: cfRows } })
     expectRow('ceiling-floor-best', ['Best', 'WR1 · WR1/g', '2023'])
     expectRow('ceiling-floor-worst', ['Worst', 'WR3 · WR3/g', '2022'])
   })
 
   it('CF-2: picks best and worst by total points even when the per-game ranks diverge', () => {
     const stats = { ...cfStats, 2022: { ...cfStats[2022], cf1: { gamesPlayed: 8, fantasyPoints: 200, team: 'DAL' } } }
-    renderModal('cf1', { contextOverrides: { careerStats: stats, playersMap: cfMap, playerRows: cfRows } })
+    renderModel('cf1', { contextOverrides: { careerStats: stats, playersMap: cfMap, playerRows: cfRows } })
     expectRow('ceiling-floor-worst', ['WR3 · WR1/g', '2022'])
     expectRow('ceiling-floor-best', ['WR1 · WR1/g', '2023'])
   })
 
   it('the title states the floor from PPG_RANK_MIN_GAMES, not a literal', () => {
-    renderModal('cf1', { contextOverrides: { careerStats: cfStats, playersMap: cfMap, playerRows: cfRows } })
+    renderModel('cf1', { contextOverrides: { careerStats: cfStats, playersMap: cfMap, playerRows: cfRows } })
     expect(screen.getByTestId('ceiling-floor').getAttribute('title')).toContain(`min ${PPG_RANK_MIN_GAMES} games`)
   })
 
   it('shows no ceiling/floor line for a player with no seasons', () => {
-    renderModal('p6')
+    renderModel('p6')
     expect(screen.queryByTestId('ceiling-floor')).not.toBeInTheDocument()
   })
 })

@@ -16,8 +16,8 @@ function Legend({ code }) {
   )
 }
 
-// dp-v2 Slice 4b. The games-played grid only; the depth chart is the pop-up's §depth
-// (dp/DepthSection.jsx). The weekly status strip (Sleeper players-state, capture-only in the data repo,
+// dp-v2 Slice 4b. The games-played grid only, in the pop-up's Overview rail; the depth chart is on
+// the Team tab (dp/DepthSection.jsx). The weekly status strip (Sleeper players-state, capture-only in the data repo,
 // no app loader) is omitted entirely, not stood in with a DegradedBlock: the degraded kinds describe
 // states of data, and this is a state of implementation (task file §4.2).
 export function AvailabilityRoleSection({ careerStats, playerId, axisSeasons }) {

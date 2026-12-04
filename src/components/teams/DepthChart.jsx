@@ -1,20 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { DegradedBlock } from '../dp/DegradedBlock'
 import { OffenceFormation } from './OffenceFormation'
 import { UsageSplit } from './UsageSplit'
 import {
-  UNITS, FANTASY_SLOTS, buildDepthChart, buildOlIdIndex, buildOlSlots, buildOwnerIndex,
+  UNITS, FANTASY_SLOTS, buildDepthChart, buildOffChartSkill, buildOlIdIndex, buildOlSlots, buildOwnerIndex,
 } from '../../utils/depthChart'
 import {
   depthChartWindow, depthChartLines, depthChartWindowStats, buildStarterFacts,
 } from '../../utils/depthChartStats'
 import { injuryShort } from '../../utils/injuryStatus'
 
-// Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's §depth. The
+// Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's Team tab. The
 // offence view is the formation (teams/OffenceFormation.jsx) plus the usage split; defence and special
 // teams keep fixed-width slot cards. Sleeper's slot code is the slot; OL comes from nflverse/oline
-// (CR-35). On the cards the fantasy layer (owner, "yours", injury chip, click → pop-up) is keyed on
-// the SLOT code, never on position. View-only: nothing here feeds projection/scoring.
+// (CR-35). On the cards the fantasy layer (owner, "Your team", injury chip, click → pop-up) is keyed
+// on the SLOT code, never on position. Under the formation, skill players with no depth slot are
+// listed by name. View-only: nothing here feeds projection/scoring.
 
 const CARD = 'w-[150px] bg-dp-card border border-dp-border rounded-[10px] p-[10px]'
 const ROW = 'flex flex-wrap justify-center gap-[10px]'
@@ -52,7 +53,7 @@ function FantasyEntry({ entry, owner, myTeamName, onOpen, starter, rank }) {
         >{short}</span>
       )}
       {owner != null && (
-        <div className={`text-[10.5px] ${mine ? 'text-dp-up-text' : 'text-dp-muted'}`}>{mine ? 'yours' : owner}</div>
+        <div className={`text-[10.5px] ${mine ? 'text-dp-up-text' : 'text-dp-muted'}`}>{mine ? 'Your team' : owner}</div>
       )}
     </div>
   )
@@ -101,6 +102,7 @@ export function DepthChart({
   const [unit, setUnit] = useState('offense')
 
   const chart = useMemo(() => buildDepthChart({ playersMap, abbr }), [playersMap, abbr])
+  const offChart = useMemo(() => buildOffChartSkill({ playersMap, abbr }), [playersMap, abbr])
   const olIndex = useMemo(() => buildOlIdIndex(playersMap), [playersMap])
   const owners = useMemo(() => buildOwnerIndex(rosterTeams), [rosterTeams])
   const olState = oline?.complete ? (oline.latestByTeam?.[abbr] ?? null) : null
@@ -216,6 +218,7 @@ export function DepthChart({
             subjectId={subjectId}
             onOpen={onOpenPlayerDetail}
           />
+          {offChart.length > 0 && <OffChartLine entries={offChart} onOpen={onOpenPlayerDetail} />}
           {(offenceOther.length > 0 || olOther.length > 0) && <div className={ROW}>{offenceOther}{olOther}</div>}
           {window && (
             <UsageSplit windowStats={windowStats} playersMap={playersMap} abbr={abbr} window={window} subjectId={subjectId} />
@@ -236,6 +239,38 @@ export function DepthChart({
         <div className={ROW}>{plainCard('dc-unplaced', 'Unplaced', chart.unplaced)}</div>
       )}
     </div>
+  )
+}
+
+function OffChartLine({ entries, onOpen }) {
+  return (
+    <p data-testid="dc-offchart" className="text-[11.5px] text-dp-muted">
+      Not on the depth chart:{' '}
+      {entries.map((e, i) => {
+        const short = injuryShort(e.injuryStatus)
+        return (
+          <Fragment key={e.id}>
+            {i > 0 && ', '}
+            <button
+              type="button"
+              data-testid={`dc-offchart-${e.id}`}
+              onClick={() => onOpen?.(e.id)}
+              className="text-dp-text-2 hover:underline"
+            >
+              {e.name}
+            </button>
+            <span className="font-dp-mono text-[10px]"> {e.position}</span>
+            {short && (
+              <span
+                data-testid={`dc-offchart-injury-${e.id}`}
+                title={e.injuryStatus + (e.injuryBodyPart ? ' · ' + e.injuryBodyPart : '')}
+                className="font-dp-mono text-[10px] text-dp-down-text ml-1"
+              >{short}</span>
+            )}
+          </Fragment>
+        )
+      })}
+    </p>
   )
 }
 

@@ -4,9 +4,9 @@
 // file from PlayerDetailModal.test.jsx (kept unedited, per the task file): that file's context
 // fixture predates gameLogsByYear/nflScheduleByYear and exercises the "family not wired at all"
 // degraded path implicitly. This file wires real fixtures for both keys.
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ProfileDataContext } from '../../context/ProfileDataContext'
 import { PlayerDetailModal } from './PlayerDetailModal'
@@ -14,12 +14,6 @@ import { glossaryTooltip } from '../../utils/metricGlossary'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
-
-vi.stubGlobal('IntersectionObserver', class {
-  observe() {}
-  disconnect() {}
-})
-Element.prototype.scrollIntoView = vi.fn()
 
 function makeWeekly(n, val) {
   return Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i + 1), val]))
@@ -143,32 +137,29 @@ function baseContext(overrides = {}) {
   }
 }
 
+const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
+// Every test here reads the Game log tab.
 function renderModal(playerId, contextOverrides = {}) {
-  return render(
+  const utils = render(
     <MemoryRouter><ProfileDataContext.Provider value={baseContext(contextOverrides)}>
       <PlayerDetailModal playerId={playerId} myTeamName="My Team" />
     </ProfileDataContext.Provider></MemoryRouter>
   )
+  openTab('game-log')
+  return utils
+}
+// The Floor-risk figure lives on the Model tab; read it, then return to the Game log.
+const floorText = () => {
+  openTab('model')
+  const text = screen.getByTestId('tile-floor').textContent
+  openTab('game-log')
+  return text
 }
 
 describe('PlayerDetailModal — Game log / Distribution (dp-v2 Slice 4a)', () => {
-  it('the index lists Overview, Game log and Distribution in order (position among 4b/4c\'s later sections is out of scope here)', () => {
-    const { container } = renderModal('qb1')
-    expect(screen.getAllByText('Game log').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Distribution').length).toBeGreaterThan(0)
-    expect(container.querySelector('#game-log')).toBeInTheDocument()
-    expect(container.querySelector('#distribution')).toBeInTheDocument()
-    // dp-v2 Slice 4b inserted 'usage'/'availability' between 'distribution' and 'drivers' — this
-    // array is a strict order check, not a >0 assertion, so it needs the two new ids to stay
-    // green. (The 4b task file's claim that only this test's title was stale did not hold for
-    // this one line; corrected here rather than left broken.)
-    const sectionIds = [...container.querySelectorAll('section[data-section-id]')].map(s => s.dataset.sectionId)
-    expect(sectionIds).toEqual(['overview', 'game-log', 'distribution', 'usage', 'availability', 'depth', 'environment', 'drivers', 'why-next'])
-  })
-
   it('QB gets CMP/ATT and EPA/ATT headers, not the receiver columns', () => {
-    const { container } = renderModal('qb1')
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('qb1')
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText('CMP/ATT')).toBeInTheDocument()
     expect(gameLog.getByText('EPA/ATT')).toBeInTheDocument()
     expect(gameLog.queryByText('AVG DP')).not.toBeInTheDocument()
@@ -176,44 +167,44 @@ describe('PlayerDetailModal — Game log / Distribution (dp-v2 Slice 4a)', () =>
   })
 
   it('RB gets CAR/EPA-CAR headers and real values', () => {
-    const { container } = renderModal('rb1')
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('rb1')
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText('CAR')).toBeInTheDocument()
     expect(gameLog.getByText('EPA/CAR')).toBeInTheDocument()
     expect(gameLog.getByText('18')).toBeInTheDocument() // carries
   })
 
   it('WR gets AVG DP/EPA-TGT headers and real values', () => {
-    const { container } = renderModal('wr1')
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('wr1')
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText('AVG DP')).toBeInTheDocument()
     expect(gameLog.getByText('EPA/TGT')).toBeInTheDocument()
     expect(gameLog.getByText('76')).toBeInTheDocument() // receiving yards
   })
 
   it('6. the WR AVG DP header carries the glossary tooltip', () => {
-    const { container } = renderModal('wr1')
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('wr1')
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText('AVG DP').getAttribute('title')).toBe(glossaryTooltip('aDOT'))
   })
 
   it('a bye week renders the labelled BYE row, distinct from a played row', () => {
-    const { container } = renderModal('qb1')
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('qb1')
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText(/BYE — no row exists in the source/)).toBeInTheDocument()
   })
 
   it('a dome game renders "—" for weather, never "0"', () => {
-    const { container } = renderModal('qb1')
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('qb1')
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     // Week 1 is the dome game (temp/wind null) — its row's weather cell must not read "0° / 0mph"
     expect(gameLog.queryByText(/0°/)).not.toBeInTheDocument()
     expect(gameLog.queryByText(/0mph/)).not.toBeInTheDocument()
   })
 
   it('RESULT is derived per the player\'s team, not the raw home-margin field', () => {
-    const { container } = renderModal('qb1')
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('qb1')
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     // Week 1: DAL home, result=7 → DAL W 27-20. Week 2: DAL away, result=-3 → DAL W 24-21.
     expect(gameLog.getByText('W 27-20')).toBeInTheDocument()
     expect(gameLog.getByText('W 24-21')).toBeInTheDocument()
@@ -231,14 +222,14 @@ describe('PlayerDetailModal — Game log / Distribution (dp-v2 Slice 4a)', () =>
     expect(screen.getByText(/isn.t available/)).toBeInTheDocument()
   })
 
-  it('Distribution (league-scored weekly rows): game count matches its own shape block, and its SD matches the Overview tile\'s underlying value', () => {
+  it('Distribution (league-scored weekly rows): game count matches its own shape block, and its SD matches the Model tab\'s underlying value', () => {
     renderModal('qb1')
     // 2023 (15) + 2024 (16) qualify (gp>=8); 2025 (gp=2) does not — pooled = 31 games.
     expect(screen.getByTestId('dist-over20').textContent).toBe('0 of 31')
     expect(screen.getByTestId('dist-under10').textContent).toBe('0 of 31')
 
-    // Overview tile's Floor-risk value and Distribution's SD row must agree to the same rounding.
-    const floorTile = screen.getByTestId('tile-floor').textContent
+    // The Model tab's Floor-risk value and Distribution's SD row must agree to the same rounding.
+    const floorTile = floorText()
     const sdMatch = floorTile.match(/±([\d.]+)/)
     expect(sdMatch).not.toBeNull()
     expect(screen.getByTestId('dist-sd').textContent).toBe(`±${sdMatch[1]}`)
@@ -278,8 +269,8 @@ const wrGameLogRow = (over) => ({ gamesPlayed: 1, fantasyPoints: 19.8, team: 'DA
 describe('PlayerDetailModal — weekly points display basis', () => {
   it('Game log PTS renders the half-PPR source week, not the scaled one, with the half-PPR caption', () => {
     const cs = wrCareer(wrGameLogRow({ scoringBasis: 'league', sourceScoringBasis: 'half_ppr', weeklyPoints: { 1: 20.0 }, sourceWeeklyPoints: { 1: 17.3 } }))
-    const { container } = renderModal('wr1', { careerStats: cs })
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('wr1', { careerStats: cs })
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText('17.3')).toBeInTheDocument()
     expect(gameLog.queryByText('20.0')).not.toBeInTheDocument()
     const cap = screen.getByTestId('game-log-basis').textContent
@@ -289,8 +280,8 @@ describe('PlayerDetailModal — weekly points display basis', () => {
 
   it('a rescored live-API row renders its source week under the league-scored caption (no half-PPR claim)', () => {
     const cs = wrCareer(wrGameLogRow({ scoringBasis: 'league', sourceScoringBasis: null, weeklyPoints: { 1: 20.0 }, sourceWeeklyPoints: { 1: 19.1 } }))
-    const { container } = renderModal('wr1', { careerStats: cs })
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('wr1', { careerStats: cs })
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText('19.1')).toBeInTheDocument()
     const cap = screen.getByTestId('game-log-basis').textContent
     expect(cap).toContain('league-scored')
@@ -301,10 +292,10 @@ describe('PlayerDetailModal — weekly points display basis', () => {
   it('a raw unrescored live-API row (no label, no source fields): PTS is — and no caption renders', () => {
     const cs = wrCareer(wrGameLogRow({ weeklyPoints: { 1: 20.0 } }))
     const { container } = renderModal('wr1', { careerStats: cs })
-    const gameLog = within(container.querySelector('#game-log'))
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.queryByText('20.0')).not.toBeInTheDocument()
     expect(screen.queryByTestId('game-log-basis')).not.toBeInTheDocument()
-    const week1Row = [...container.querySelectorAll('#game-log table tbody tr')]
+    const week1Row = [...container.querySelectorAll('[data-testid="body-panel-game-log"] table tbody tr')]
       .find(tr => tr.querySelector('td')?.textContent === '1')
     expect(week1Row).toBeTruthy()
     const cells = week1Row.querySelectorAll('td')
@@ -317,14 +308,14 @@ describe('PlayerDetailModal — weekly points display basis', () => {
     expect(screen.queryByTestId('game-log-basis')).not.toBeInTheDocument()
   })
 
-  it('Distribution on rescored half-PPR rows: SD is the source SD, differs from the league-scaled Overview tile, half-PPR caption', () => {
+  it('Distribution on rescored half-PPR rows: SD is the source SD, differs from the league-scaled Model tab\'s figure, half-PPR caption', () => {
     const cs = { 2024: { wr1: halfPprRow(src24, 1.3) }, 2025: { wr1: { weeklyStatus: wrWeeklyStatus, ...halfPprRow(src25, 1.1) } } }
     renderModal('wr1', { careerStats: cs })
     const sourceSd = sdOf([...src24, ...src25])
     const scaledSd = sdOf([...scaleBy(src24, 1.3), ...scaleBy(src25, 1.1)])
     expect(sourceSd.toFixed(1)).not.toBe(scaledSd.toFixed(1)) // the fixture can tell the two apart
     expect(screen.getByTestId('dist-sd').textContent).toBe(`±${sourceSd.toFixed(1)}`)
-    const tileSd = screen.getByTestId('tile-floor').textContent.match(/±([\d.]+)/)[1]
+    const tileSd = floorText().match(/±([\d.]+)/)[1]
     expect(tileSd).toBe(scaledSd.toFixed(1))
     expect(screen.getByTestId('dist-sd').textContent).not.toBe(`±${tileSd}`)
     expect(screen.getByTestId('dist-basis').textContent).toContain('half-PPR')
@@ -344,17 +335,17 @@ describe('PlayerDetailModal — weekly points display basis', () => {
 
   it('D-47: an exact season renders its scored week in the Game log with no caption', () => {
     const cs = wrCareer(wrGameLogRow({ scoringBasis: 'league', sourceScoringBasis: 'half_ppr', weeklyPointsMethod: 'exact', weeklyPoints: { 1: 20.0 }, sourceWeeklyPoints: { 1: 17.3 } }))
-    const { container } = renderModal('wr1', { careerStats: cs })
-    const gameLog = within(container.querySelector('#game-log'))
+    renderModal('wr1', { careerStats: cs })
+    const gameLog = within(screen.getByTestId('body-panel-game-log'))
     expect(gameLog.getByText('20.0')).toBeInTheDocument()
     expect(gameLog.queryByText('17.3')).not.toBeInTheDocument()
     expect(screen.queryByTestId('game-log-basis')).not.toBeInTheDocument()
   })
 
-  it('D-47: Distribution over all-exact seasons renders no caption and an SD equal to the Overview tile', () => {
+  it('D-47: Distribution over all-exact seasons renders no caption and an SD equal to the Model tab\'s figure', () => {
     renderModal('wr1', { careerStats: { 2024: { wr1: exactRow(src24, 1.3) }, 2025: { wr1: { weeklyStatus: wrWeeklyStatus, ...exactRow(src25, 1.1) } } } })
     expect(screen.queryByTestId('dist-basis')).not.toBeInTheDocument()
-    const tileSd = screen.getByTestId('tile-floor').textContent.match(/±([\d.]+)/)[1]
+    const tileSd = floorText().match(/±([\d.]+)/)[1]
     expect(screen.getByTestId('dist-sd').textContent).toBe(`±${tileSd}`)
   })
 

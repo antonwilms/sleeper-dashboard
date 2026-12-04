@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildDepthChart, selectLatestOlineStates, buildOlSlots, buildOlIdIndex, resolveOlSleeperId,
+  buildDepthChart, buildOffChartSkill, selectLatestOlineStates, buildOlSlots, buildOlIdIndex, resolveOlSleeperId,
 } from './depthChart'
 
 const P = (o) => ({ team: 'KC', position: 'DE', depth_chart_order: 1, full_name: 'X Y', ...o })
@@ -101,5 +101,28 @@ describe('oline', () => {
     expect(idx3.byEspn.size).toBe(0)
     expect(idx3.byGsis.size).toBe(0)
     expect(resolveOlSleeperId({ name: 'A One', gsisId: undefined, espnId: null }, idx3, pm3)).toBeNull()
+  })
+})
+
+describe('buildOffChartSkill', () => {
+  const off = (o) => P({ position: 'WR', depth_chart_position: null, status: 'Injured Reserve', ...o })
+
+  it('13: lists only slot-less QB/RB/WR/TE who are not practice squad or inactive, QB→RB→WR→TE', () => {
+    const playersMap = {
+      te: off({ full_name: 'Ted End', position: 'TE' }),
+      wr: off({ full_name: 'Walt Receiver', injury_status: 'IR', injury_body_part: 'Knee' }),
+      rb: off({ full_name: 'Rob Back', position: 'RB', depth_chart_position: '' }),
+      qb: off({ full_name: 'Quin Back', position: 'QB', status: 'Active' }),
+      slotted: off({ full_name: 'Slot Ted', depth_chart_position: 'LWR' }),
+      squad: off({ full_name: 'Squad Guy', status: 'Practice Squad' }),
+      idle: off({ full_name: 'Idle Guy', status: 'Inactive' }),
+      ol: off({ full_name: 'Olly Tackle', position: 'OT', depth_chart_position: 'OL' }),
+      olNull: off({ full_name: 'Null Tackle', position: 'OT' }),
+      lb: off({ full_name: 'Lou Backer', position: 'LB' }),
+      other: off({ full_name: 'Other Team', team: 'SF' }),
+    }
+    const list = buildOffChartSkill({ playersMap, abbr: 'KC' })
+    expect(list.map(e => e.id)).toEqual(['qb', 'rb', 'wr', 'te'])
+    expect(list.find(e => e.id === 'wr')).toEqual({ id: 'wr', name: 'Walt Receiver', position: 'WR', injuryStatus: 'IR', injuryBodyPart: 'Knee' })
   })
 })

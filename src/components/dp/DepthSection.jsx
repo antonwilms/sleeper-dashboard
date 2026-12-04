@@ -2,7 +2,8 @@ import { DegradedBlock } from './DegradedBlock'
 import { DepthChart } from '../teams/DepthChart'
 import { teamPageCode } from '../../utils/teamLink'
 
-// The pop-up's §depth body: card title and team resolution around the team page's DepthChart.
+// The depth chart card on the pop-up's Team tab: card title and team resolution around the team
+// page's DepthChart.
 // Props-only; reads no context — currentSeasonTotalsIsolation.test.js requires it, and the section
 // can then move to another place in the pop-up unchanged. View-only.
 export function DepthSection({

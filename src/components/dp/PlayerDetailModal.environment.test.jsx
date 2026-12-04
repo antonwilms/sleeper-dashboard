@@ -3,21 +3,15 @@
 // dp-v2 Slice 4c — integration coverage for the Environment section (and the RZ-share row it
 // unblocked in Usage & efficiency). Separate file from the earlier fixtures: this is the first
 // one that needs a multi-season teamContextByYear and historicalTeamTotals on context.
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ProfileDataContext } from '../../context/ProfileDataContext'
 import { PlayerDetailModal } from './PlayerDetailModal'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
-
-vi.stubGlobal('IntersectionObserver', class {
-  observe() {}
-  disconnect() {}
-})
-Element.prototype.scrollIntoView = vi.fn()
 
 function richDynastyScore() {
   return {
@@ -135,27 +129,22 @@ function baseContext(overrides = {}) {
   }
 }
 
+const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
+// Opens the Team tab, where the Environment card is.
 function renderModal(playerId, contextOverrides = {}) {
-  return render(
+  const utils = render(
     <MemoryRouter><ProfileDataContext.Provider value={baseContext(contextOverrides)}>
       <PlayerDetailModal playerId={playerId} myTeamName="My Team" />
     </ProfileDataContext.Provider></MemoryRouter>
   )
+  openTab('team')
+  return utils
 }
 
 describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
-  it('the index lists nine entries in order', () => {
-    const { container } = renderModal('wrTrd')
-    expect(screen.getAllByText('Environment').length).toBeGreaterThan(0)
-    const sectionIds = [...container.querySelectorAll('section[data-section-id]')].map(s => s.dataset.sectionId)
-    expect(sectionIds).toEqual([
-      'overview', 'game-log', 'distribution', 'usage', 'availability', 'depth', 'environment', 'drivers', 'why-next',
-    ])
-  })
-
   it('a traded player\'s bars span teams, and the per-season team is rendered', () => {
-    const { container } = renderModal('wrTrd')
-    const env = within(container.querySelector('#environment'))
+    renderModal('wrTrd')
+    const env = within(screen.getByTestId('body-panel-team'))
     const caption = env.getByText('Team by season:').parentElement.textContent
     expect(caption).toContain('2021 NYJ')
     expect(caption).toContain('2022 NYJ')
@@ -165,8 +154,8 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
   })
 
   it('pace ranks a fast team correctly — lower seconds ranks better, not worse', () => {
-    const { container } = renderModal('wrTrd')
-    const paceLabel = within(container.querySelector('#environment')).getByText('Pace')
+    renderModal('wrTrd')
+    const paceLabel = within(screen.getByTestId('body-panel-team')).getByText('Pace')
     // Walk up to the row (label -> popover trigger button -> popover wrapper span -> row flex container).
     const paceRow = paceLabel.closest('button').parentElement.parentElement
     // DEN is fastest (lowest seconds/gap) among 3 teams in 2025 → must rank 1st, not 3rd (worst).
@@ -174,35 +163,36 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
   })
 
   it('success rate ranks the SAME team worst, proving pace\'s rank direction is computed independently, not a coincidence', () => {
-    const { container } = renderModal('wrTrd')
-    const successLabel = within(container.querySelector('#environment')).getByText('Success rate')
+    renderModal('wrTrd')
+    const successLabel = within(screen.getByTestId('body-panel-team')).getByText('Success rate')
     const successRow = successLabel.closest('button').parentElement.parentElement
     // DEN has the lowest successes/successPlays among the 3 teams → 3rd of 3, the opposite of its pace rank.
     expect(within(successRow).getByText('3rd of 3')).toBeInTheDocument()
   })
 
   it('the DISPLAY ONLY badge is present', () => {
-    const { container } = renderModal('wrTrd')
-    const env = within(container.querySelector('#environment'))
+    renderModal('wrTrd')
+    const env = within(screen.getByTestId('body-panel-team'))
     expect(env.getByText('DISPLAY ONLY')).toBeInTheDocument()
   })
 
   it('def EPA allowed shows a direction note for a negative value (good defense, bad for player volume)', () => {
-    const { container } = renderModal('wrTrd')
-    const env = within(container.querySelector('#environment'))
+    renderModal('wrTrd')
+    const env = within(screen.getByTestId('body-panel-team'))
     expect(env.getByText(/defense playing well/)).toBeInTheDocument()
   })
 
   it('a player whose team never resolves in the loaded window renders a whole-section DegradedBlock, not five void bars', () => {
-    const { container } = renderModal('noEnv', { careerStats: noEnvCareerStats })
+    renderModal('noEnv', { careerStats: noEnvCareerStats })
     expect(screen.getAllByText('Environment').length).toBeGreaterThan(0)
-    const env = within(container.querySelector('#environment'))
+    const env = within(screen.getByTestId('body-panel-team'))
     expect(env.getByText(/No seasons in the last/)).toBeInTheDocument()
   })
 
   it('the red-zone share row (4b\'s deferred row) appears for a WR, with a zero-denominator season rendering "—"', () => {
-    const { container } = renderModal('wrTrd')
-    const usage = within(container.querySelector('#usage'))
+    renderModal('wrTrd')
+    openTab('usage')
+    const usage = within(screen.getByTestId('body-panel-usage'))
     expect(usage.getByText('Red-zone share')).toBeInTheDocument()
   })
 

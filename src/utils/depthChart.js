@@ -103,6 +103,31 @@ export function buildDepthChart({ playersMap, abbr }) {
   return { slots, generic, other, unplaced }
 }
 
+export const OFF_CHART_POSITIONS = ['QB', 'RB', 'WR', 'TE']
+export const OFF_CHART_EXCLUDED_STATUS = new Set(['Practice Squad', 'Inactive'])
+
+// The team's QB/RB/WR/TE with no Sleeper depth slot (IR, PUP …); practice squad and inactive excluded.
+export function buildOffChartSkill({ playersMap, abbr }) {
+  const out = []
+  for (const [sid, p] of Object.entries(playersMap ?? {})) {
+    if (!p || normalizeTeamForSchedule(p.team) !== abbr) continue
+    if (!OFF_CHART_POSITIONS.includes(p.position)) continue
+    if (typeof p.depth_chart_position === 'string' && p.depth_chart_position !== '') continue
+    if (OFF_CHART_EXCLUDED_STATUS.has(p.status)) continue
+    out.push({
+      id: sid,
+      name: entryName(p, sid),
+      position: p.position,
+      injuryStatus: p.injury_status || null,
+      injuryBodyPart: p.injury_body_part || null,
+    })
+  }
+  return out.sort((a, b) =>
+    OFF_CHART_POSITIONS.indexOf(a.position) - OFF_CHART_POSITIONS.indexOf(b.position)
+    || a.name.localeCompare(b.name)
+    || String(a.id).localeCompare(String(b.id)))
+}
+
 // ---- OL (nflverse/oline) ----
 
 function stateTime(s) {

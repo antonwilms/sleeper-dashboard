@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePlayersTable } from '../../hooks/usePlayersTable'
+import { useMarketWindowId } from '../../hooks/useMarketWindowId'
 import { TrendCell } from '../dp/TrendCell'
 import { buildTwoYearRanks, ageCaution, cautionAge } from '../../utils/twoYearBaseline'
 import { TwoYearRankCell, AgeCautionMarker } from '../dp/TwoYearRank'
@@ -63,13 +64,6 @@ function loadColumnSet() {
     }
   } catch { /* fall through */ }
   return 'overview'
-}
-
-function loadWindowId() {
-  try {
-    return localStorage.getItem('market-window')
-  } catch { /* fall through */ }
-  return null
 }
 
 function loadStatsMode() {
@@ -280,12 +274,12 @@ export function Market({
 
   // ── Fact views (Overview/Stats/Usage/Efficiency): window, stats mode, window stats and ranks ──
   const isFactView = FACT_VIEWS.includes(columnSet)
-  const [windowId, setWindowIdRaw] = useState(loadWindowId)
+  // Shared with the player pop-up's Window select (useMarketWindowId).
+  const [windowId, saveWindowId] = useMarketWindowId()
   const setWindowId = useCallback(id => {
-    setWindowIdRaw(id)
-    try { localStorage.setItem('market-window', id) } catch { /* ignore */ }
+    saveWindowId(id)
     setPage(1)
-  }, [setPage])
+  }, [saveWindowId, setPage])
   const [statsMode, setStatsModeRaw] = useState(loadStatsMode)
   const setStatsMode = useCallback(mode => {
     setStatsModeRaw(mode)

@@ -52,7 +52,7 @@ frontend migration plan is `.claude/tasks/frontend-overhaul.md`.
 | `src/components/league/` | Standings, schedule, rosters |
 | `src/components/roster/`, `board/`, `trade/` | Dormant and gated-placeholder surfaces |
 | `src/context/` | `ProfileDataContext` — the pop-up's read-side data bundle |
-| `src/hooks/` | `usePlayerProfile`, `usePlayersTable` (view-local table state), `useTableSort` (header sort), `useTeamHistoryLoader`, `useGameLogSeasonLoader`, `useWeeklyDecision` (`/week`'s route-scoped loader) |
+| `src/hooks/` | `usePlayerProfile`, `usePlayersTable` (view-local table state), `useTableSort` (header sort), `useMarketWindowId` (window shared by Market and the pop-up), `useTeamHistoryLoader`, `useGameLogSeasonLoader`, `useWeeklyDecision` (`/week`'s route-scoped loader) |
 | `src/utils/` | Everything pure: projection and dynasty-scoring modules, matching and lookup helpers, and the view-only derivations each surface renders from |
 | `src/__tests__/` | Cross-cutting contract and view-only guard tests |
 | `src/__fixtures__/` | `season-totals-2025.json` — the field-existence oracle; every other JSON is a provenance oracle for a pinned constant set or a cross-repo parity fixture (listed in docs/navigation.md) |
@@ -135,7 +135,7 @@ Delete the tag in the same change that wires the real source.
 
 **Ephemeral inputs must be snapshotted contemporaneously.** NFL team, `depth_chart_order`, player status, KTC value, and any Vegas/injury/coaching/scheme signals cannot be reconstructed later. Use `projectionSnapshot.js` to capture them at observation time. See docs/integrations.md → "Projection snapshots" and "Data store integration".
 
-**App.jsx owns all domain/pipeline state** (the `playerRows` pipeline, league/career data) and flows it down as props. Do not move domain state into child components or new hooks, and do not introduce Redux, Zustand, Jotai, or any other state library. (Purely view-local table UI state — position filter, sort, page, expand, selected-profile id — may live in the `usePlayersTable` hook, one independent instance per consumer (Market), or `useTableSort` (header sort, no persistence); this is not domain state.) Do not add TypeScript. Do not modify cache TTL values without being asked. Do not refactor working utility functions while implementing a feature.
+**App.jsx owns all domain/pipeline state** (the `playerRows` pipeline, league/career data) and flows it down as props. Do not move domain state into child components or new hooks, and do not introduce Redux, Zustand, Jotai, or any other state library. (Purely view-local table UI state — position filter, sort, page, expand, selected-profile id — may live in the `usePlayersTable` hook, one independent instance per consumer (Market), or `useTableSort` (header sort, no persistence); this is not domain state. The Market window id may live in `useMarketWindowId` — persisted to `market-window`, shared by Market and the pop-up; view state, not domain state.) Do not add TypeScript. Do not modify cache TTL values without being asked. Do not refactor working utility functions while implementing a feature.
 
 **playerRows pipeline order is load-bearing.** The memo steps, and the memos upstream of them, are in [docs/architecture.md](docs/architecture.md) → *playerRows pipeline*. Trace it there before changing any step — each depends on the previous one's output shape.
 

@@ -13,12 +13,6 @@ import { PlayerDetailModal } from './PlayerDetailModal'
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
 
-vi.stubGlobal('IntersectionObserver', class {
-  observe() {}
-  disconnect() {}
-})
-Element.prototype.scrollIntoView = vi.fn()
-
 const makeWeekly = (n, val) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i + 1), val]))
 const liveApiRow = (row) => ({ ...row, scoringBasis: 'league', sourceScoringBasis: null, sourceWeeklyPoints: row.weeklyPoints ?? null })
 
@@ -109,29 +103,36 @@ const ui = (playerId, ctx) => (
   </ProfileDataContext.Provider></MemoryRouter>
 )
 const renderModal = (playerId, overrides = {}) => render(ui(playerId, baseContext(overrides)))
+const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
+// Opens a tab straight after rendering.
+const renderOn = (tab, playerId, overrides) => {
+  const utils = renderModal(playerId, overrides)
+  openTab(tab)
+  return utils
+}
 
 const optionTexts = () => [...screen.getByTestId('game-log-season').querySelectorAll('option')].map(o => o.textContent)
 const tileCount = () => document.querySelectorAll('[data-testid^="tile-"]').length
 
 describe('PlayerDetailModal — season-phase header (P5c)', () => {
-  it('S-1: in-season shows the so-far tile (label, PPG, rank · games) in a five-column grid', () => {
+  it('S-1: in-season shows the so-far block in the rail (label, PPG, rank · games) beside the four Model figures', () => {
     renderModal('wr1')
-    const tile = screen.getByTestId('tile-sofar')
+    const tile = screen.getByTestId('rail-sofar')
     expect(tile.textContent).toContain('2026 SO FAR')
     expect(tile.textContent).toContain('16.1')
     expect(tile.textContent).toContain('WR2 · WR2/g · 3 G')
-    expect(tileCount()).toBe(5)
-    expect(tile.parentElement.className).toContain('md:grid-cols-5')
+    openTab('model')
+    expect(tileCount()).toBe(4)
   })
 
   it('S-2: next tile — REST OF SEASON with the prior→value delta; PROJECTED · 2026 without inSeason', () => {
     const inSeasonProj = { wr1: { projectedPPG: 18.7, projectedGames: 17, inSeason: { n: 3, ros: { prior: 20.5, value: 18.7, weight: 0.5, k: 3 } } } }
-    const { unmount } = renderModal('wr1', { seasonProjections: inSeasonProj })
+    const { unmount } = renderOn('model', 'wr1', { seasonProjections: inSeasonProj })
     const next = screen.getByTestId('tile-next')
     expect(next.textContent).toContain('REST OF SEASON')
     expect(next.textContent).toContain('-1.8')
     unmount()
-    renderModal('wr1', { seasonProjections: { wr1: { projectedPPG: 17, projectedGames: 17 } } })
+    renderOn('model', 'wr1', { seasonProjections: { wr1: { projectedPPG: 17, projectedGames: 17 } } })
     expect(screen.getByTestId('tile-next').textContent).toContain('PROJECTED · 2026')
   })
 
@@ -154,16 +155,17 @@ describe('PlayerDetailModal — season-phase header (P5c)', () => {
     expect(rows[1].className).toContain('bg-dp-up-bg')
   })
 
-  it('S-5: offseason (pre) keeps four tiles, no so-far tile, rail retitled to the data season, no lag note', () => {
+  it('S-5: offseason (pre) keeps four Model figures, no so-far block, rail retitled to the data season, no lag note', () => {
     renderModal('wr1', { nflState: { season: '2026', season_type: 'pre' }, liveWeeklyRows: null })
-    expect(screen.queryByTestId('tile-sofar')).not.toBeInTheDocument()
-    expect(tileCount()).toBe(4)
+    expect(screen.queryByTestId('rail-sofar')).not.toBeInTheDocument()
     expect(screen.getByText('RANK · 2025')).toBeInTheDocument()
+    openTab('model')
+    expect(tileCount()).toBe(4)
     expect(screen.queryByTestId('season-lag-note')).not.toBeInTheDocument()
   })
 
   it('S-6: post — the lag note names both seasons', () => {
-    renderModal('wr1', { nflState: { season: '2026', season_type: 'post' } })
+    renderOn('model', 'wr1', { nflState: { season: '2026', season_type: 'post' } })
     const note = screen.getByTestId('season-lag-note').textContent
     expect(note).toContain('The 2026 season is over')
     expect(note).toContain('compare 2025 with 2026')
@@ -171,11 +173,12 @@ describe('PlayerDetailModal — season-phase header (P5c)', () => {
 
   it('S-10: live rows not loaded in-season → no 2026 option, so-far tile —, rail says none loaded', () => {
     renderModal('wr1', { liveWeeklyRows: null })
-    expect(optionTexts().some(t => t.startsWith('2026'))).toBe(false)
-    const tile = screen.getByTestId('tile-sofar')
+    const tile = screen.getByTestId('rail-sofar')
     expect(tile.textContent).toContain('—')
     expect(tile.textContent).toContain('Weekly stats not loaded')
     expect(screen.getByText('No 2026 games loaded.')).toBeInTheDocument()
+    openTab('game-log')
+    expect(optionTexts().some(t => t.startsWith('2026'))).toBe(false)
   })
 })
 
@@ -199,7 +202,7 @@ describe('PlayerDetailModal — dual ranks in season', () => {
     const perGame = within(rows[0]).getByTestId('rail-rank-ppg')
     expect(perGame.classList.contains('text-dp-muted')).toBe(true)
     expect(perGame.classList.contains('text-dp-muted-2')).toBe(false)
-    const tile = screen.getByTestId('tile-sofar').textContent
+    const tile = screen.getByTestId('rail-sofar').textContent
     expect(tile).toContain('WR1 · WR2/g')
     expect(tile).toContain('5 G')
   })
@@ -208,7 +211,7 @@ describe('PlayerDetailModal — dual ranks in season', () => {
     renderModal('wr2', { liveWeeklyRows: liveRows({ weeks: [liveWeek(1), liveWeek(2), without(3, 'wr2')] }) })
     const row = railRows().find(r => r.textContent.includes('Other Receiver'))
     expect(cell(row, 'rail-rank-ppg')).toBe('—')
-    const tile = screen.getByTestId('tile-sofar').textContent
+    const tile = screen.getByTestId('rail-sofar').textContent
     expect(tile).toContain('WR2 · —/g')
     expect(tile).toContain('2 G')
   })
@@ -218,12 +221,12 @@ describe('PlayerDetailModal — game-log season switcher (P5c)', () => {
   it('S-7: defaults to the live season; live table has AVG DP, no EPA, caption states source; bye renders', () => {
     // Week 2 with no TEAM_DAL row and no wr1 row = DAL on bye.
     const weeks = [liveWeek(1), liveWeek(2, { dal: false }), liveWeek(3)]
-    const { container } = renderModal('wr1', { liveWeeklyRows: liveRows({ weeks }) })
+    renderOn('game-log', 'wr1', { liveWeeklyRows: liveRows({ weeks }) })
     const select = screen.getByTestId('game-log-season')
     expect(optionTexts().slice(0, 2)).toEqual(['2026 · so far', '2025'])
     expect(optionTexts()).toEqual(['2026 · so far', '2025', '2024', '2023'])
     expect(select.value).toBe('2026')
-    const log = within(container.querySelector('#game-log'))
+    const log = within(screen.getByTestId('body-panel-game-log'))
     expect(log.getByText('AVG DP')).toBeInTheDocument()
     expect(log.queryByText('EPA/TGT')).not.toBeInTheDocument()
     const basis = screen.getByTestId('game-log-basis').textContent
@@ -234,9 +237,9 @@ describe('PlayerDetailModal — game-log season switcher (P5c)', () => {
 
   it('S-8: switching to dataSeason restores EPA and the gamelogs values without a load request', () => {
     const onNeed = vi.fn()
-    const { container } = renderModal('wr1', { onNeedGameLogSeason: onNeed })
+    renderOn('game-log', 'wr1', { onNeedGameLogSeason: onNeed })
     fireEvent.change(screen.getByTestId('game-log-season'), { target: { value: '2025' } })
-    const log = within(container.querySelector('#game-log'))
+    const log = within(screen.getByTestId('body-panel-game-log'))
     expect(log.getByText('EPA/TGT')).toBeInTheDocument()
     expect(log.getByText('76')).toBeInTheDocument()
     expect(onNeed).not.toHaveBeenCalled()
@@ -245,7 +248,8 @@ describe('PlayerDetailModal — game-log season switcher (P5c)', () => {
   it('S-9: an older season requests its load, shows the loading line, then renders when the maps fill', () => {
     const onNeed = vi.fn()
     const ctx = baseContext({ onNeedGameLogSeason: onNeed })
-    const { rerender, container } = render(ui('wr1', ctx))
+    const { rerender } = render(ui('wr1', ctx))
+    openTab('game-log')
     fireEvent.change(screen.getByTestId('game-log-season'), { target: { value: '2024' } })
     expect(onNeed).toHaveBeenCalledWith(2024)
     expect(screen.getByTestId('game-log-loading').textContent).toContain('Loading the 2024 game log')
@@ -256,24 +260,25 @@ describe('PlayerDetailModal — game-log season switcher (P5c)', () => {
     }
     rerender(ui('wr1', filled))
     expect(screen.queryByTestId('game-log-loading')).not.toBeInTheDocument()
-    expect(within(container.querySelector('#game-log')).getByText('EPA/TGT')).toBeInTheDocument()
+    expect(within(screen.getByTestId('body-panel-game-log')).getByText('EPA/TGT')).toBeInTheDocument()
   })
 
   it('S-11: a failed week is named in the caption', () => {
-    renderModal('wr1', { liveWeeklyRows: liveRows({ failedWeeks: [2], weeks: [liveWeek(1), liveWeek(3)] }) })
+    renderOn('game-log', 'wr1', { liveWeeklyRows: liveRows({ failedWeeks: [2], weeks: [liveWeek(1), liveWeek(3)] }) })
     expect(screen.getByTestId('game-log-basis').textContent).toContain("Week 2 couldn't be loaded.")
   })
 
   it('S-12: a player with no live games has no live option, opens on dataSeason, so-far note says no games', () => {
     renderModal('idle')
+    expect(screen.getByTestId('rail-sofar').textContent).toContain('No games yet')
+    openTab('game-log')
     expect(optionTexts().some(t => t.startsWith('2026'))).toBe(false)
     expect(screen.getByTestId('game-log-season').value).toBe('2025')
-    expect(screen.getByTestId('tile-sofar').textContent).toContain('No games yet')
   })
 
   it('S-13: a player who sat out dataSeason still opens on it (degraded copy), no load request', () => {
     const onNeed = vi.fn()
-    renderModal('sat', { onNeedGameLogSeason: onNeed })
+    renderOn('game-log', 'sat', { onNeedGameLogSeason: onNeed })
     expect(optionTexts()).toContain('2025')
     expect(screen.getByTestId('game-log-season').value).toBe('2025')
     expect(screen.getByText(/No recorded games for Sat Out Receiver in 2025/)).toBeInTheDocument()
@@ -281,23 +286,23 @@ describe('PlayerDetailModal — game-log season switcher (P5c)', () => {
   })
 
   it('S-14: no loader in context → an unloaded older season degrades, never loads forever', () => {
-    renderModal('wr1', { onNeedGameLogSeason: undefined })
+    renderOn('game-log', 'wr1', { onNeedGameLogSeason: undefined })
     fireEvent.change(screen.getByTestId('game-log-season'), { target: { value: '2024' } })
     expect(screen.queryByTestId('game-log-loading')).not.toBeInTheDocument()
     expect(screen.getByText(/isn.t available/)).toBeInTheDocument()
   })
 
   it('S-15: in the post phase the live option drops the "so far" suffix', () => {
-    renderModal('wr1', { nflState: { season: '2026', season_type: 'post' } })
+    renderOn('game-log', 'wr1', { nflState: { season: '2026', season_type: 'post' } })
     expect(optionTexts()[0]).toBe('2026')
   })
 
   it('S-16: live schedule not ready → the live log degrades, no table', () => {
-    const { container } = renderModal('wr1', {
+    renderOn('game-log', 'wr1', {
       nflScheduleByYear: { ...nflScheduleByYear, 2026: { games: [], year: null, complete: false, rowCount: 0 } },
     })
     expect(screen.getByTestId('game-log-season').value).toBe('2026')
-    const log = container.querySelector('#game-log')
+    const log = screen.getByTestId('body-panel-game-log')
     expect(log.textContent).toContain("isn't available")
     expect(log.querySelector('table')).toBeNull()
   })
@@ -305,8 +310,8 @@ describe('PlayerDetailModal — game-log season switcher (P5c)', () => {
   it('S-17: a live did-not-play week renders the opponent with production and PTS as —', () => {
     // Week 2: TEAM_DAL has an opponent but wr1 has no row.
     const dnp = { week: 2, rows: { TEAM_DAL: team('DAL', 'NYG'), TEAM_NYG: team('NYG', 'DAL') } }
-    const { container } = renderModal('wr1', { liveWeeklyRows: liveRows({ weeks: [liveWeek(1), dnp, liveWeek(3)] }) })
-    const row = [...container.querySelectorAll('#game-log tbody tr')].find(tr => tr.querySelector('td')?.textContent === '2')
+    renderOn('game-log', 'wr1', { liveWeeklyRows: liveRows({ weeks: [liveWeek(1), dnp, liveWeek(3)] }) })
+    const row = [...screen.getByTestId('body-panel-game-log').querySelectorAll('tbody tr')].find(tr => tr.querySelector('td')?.textContent === '2')
     expect(row).toBeTruthy()
     const cells = [...row.querySelectorAll('td')].map(td => td.textContent)
     expect(cells[1]).toBe('NYG')

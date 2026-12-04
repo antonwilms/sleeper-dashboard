@@ -7,7 +7,9 @@ import { PlayerDetailModal } from './PlayerDetailModal'
 // The pop-up's shell (1b Slice v) — scrim, panel, tab strip, compare matrix, and the
 // "+ Add player to compare" dropdown. Renders PlayerDetailModal (body-only since this slice) for
 // whichever tab is active. App.jsx owns the tabs[]/activeTab state and the open/close/select
-// callbacks; this component is otherwise state-free except the dropdown's own open/closed flag.
+// callbacks; this component's own state is the dropdown's open/closed flag and `bodyTab`, the
+// body's selected tab (Overview … Model). It lives here because the body remounts per player: the
+// choice carries across player switches and resets when the pop-up closes.
 
 const SUGGESTION_COUNT = 5
 
@@ -50,6 +52,7 @@ function TabButton({ playerId, label, position, active, onSelect, onClose }) {
 export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onCloseAll, onOpenPlayerDetail, myTeamName }) {
   const { playersMap, playerRows, careerStats, seasonProjections } = useProfileData()
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [bodyTab, setBodyTab] = useState('overview')
   const dropdownRef = useRef(null)
 
   // Escape is ONE listener, branching on dropdownOpen — two window listeners (one on the
@@ -240,6 +243,8 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
               onCompare={() => setDropdownOpen(true)}
               onNavigateAway={onCloseAll}
               onOpenPlayerDetail={onOpenPlayerDetail}
+              bodyTab={bodyTab}
+              onBodyTabChange={setBodyTab}
             />
           )}
         </div>

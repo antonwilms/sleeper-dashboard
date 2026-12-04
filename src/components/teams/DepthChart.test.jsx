@@ -192,3 +192,36 @@ describe('DepthChart', () => {
     expect(document.querySelector('[data-testid^="dc-unit-"]')).toBeNull()
   })
 })
+
+describe('DepthChart — off the depth chart, and the K card', () => {
+  const withHurt = {
+    ...pm,
+    hurt: { team: 'KC', position: 'WR', full_name: 'Hurt Receiver', depth_chart_position: null, status: 'Injured Reserve', injury_status: 'IR' },
+  }
+
+  it('13: names the slot-less skill player under the formation, and the name opens him', () => {
+    const { onOpenPlayerDetail } = setup({ playersMap: withHurt })
+    const line = screen.getByTestId('dc-offchart')
+    expect(line.textContent).toContain('Not on the depth chart: Hurt Receiver WR')
+    expect(screen.getByTestId('dc-offchart-injury-hurt')).toBeInTheDocument()
+    expect(line.textContent).not.toContain('Mapped Tackle')
+    fireEvent.click(screen.getByTestId('dc-offchart-hurt'))
+    expect(onOpenPlayerDetail).toHaveBeenCalledWith('hurt')
+  })
+
+  it('13: no line when every skill player has a slot', () => {
+    setup()
+    expect(screen.queryByTestId('dc-offchart')).toBeNull()
+  })
+
+  it('14: the user\'s own kicker reads Your team', () => {
+    setup({
+      playersMap: { ...pm, k1: { team: 'KC', position: 'K', full_name: 'Kick Er', depth_chart_position: 'K', depth_chart_order: 1 } },
+      rosterTeams: [{ teamName: 'My Squad', starters: [{ id: 'k1' }], bench: [], reserve: [], taxi: [] }],
+    })
+    fireEvent.click(screen.getByTestId('dc-unit-special'))
+    const card = screen.getByTestId('dc-slot-K')
+    expect(within(card).getByText('Your team')).toBeInTheDocument()
+    expect(within(card).queryByText('yours')).toBeNull()
+  })
+})
