@@ -50,6 +50,7 @@ function Body({ heatmap }) {
             {seasons.map((season, i) => (
               <th key={season} className="font-dp-mono text-[11px] font-normal text-dp-muted text-center">
                 <div data-testid={`env-season-${season}`}>{season}</div>
+                {/* PROVISIONAL(no-data): team line reads — for a season with no resolved team · the player has no careerStats row with a team that season · a careerStats row with a team for that season */}
                 {traded && <div data-testid={`env-team-${season}`}>{teams[i] ?? '—'}</div>}
               </th>
             ))}

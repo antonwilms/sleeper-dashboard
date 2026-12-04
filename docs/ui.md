@@ -523,7 +523,7 @@ dp-v2 Slice 1 landed five shared primitives and one pure util, all shipped unuse
 exercised only by their own tests — pending real consumers with real data behind them. `CoveragePips`
 and `DegradedBlock` gained their first consumer in dp-v2 Slice 4a (Distribution's pooled-game-count
 pips; both new sections' degraded states). `DefinitionPopover` gained its first in
-dp-v2 Slice 4b (the `§usage` section); `SeriesBars` is consumed by `dp/EnvironmentSection.jsx` and the
+dp-v2 Slice 4b (the Usage tab's grid); `SeriesBars` is consumed by `dp/EnvironmentSection.jsx` and the
 teams surfaces. `TrendCell` remains unused,
 reserved for a later slice. This section documents the vocabulary so later slices wire into it
 rather than reinvent it.

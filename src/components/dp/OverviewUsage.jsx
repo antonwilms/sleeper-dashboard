@@ -82,6 +82,7 @@ function Mini({ position, row, columns }) {
         </DefinitionPopover>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-1.5 mt-0.5">
+        {/* PROVISIONAL(no-data): latest value reads — when no column has a finite value · untracked key, no weekly coverage, or no live row in every axis season · the key tracked / weeklyStats served for those seasons */}
         <span data-testid={`usage-mini-${row.id}-value`} className="font-dp-mono text-sm text-dp-text">
           {latest ? row.meta.format(latest.value) : '—'}
         </span>
