@@ -104,3 +104,11 @@ Log `.claude/reviews/popup-fixes-c-closeout.plan-reviewer.md`. Two flags, both a
 No re-review: neither fix adds a `full` trigger (depth is already `full`).
 
 Approved by Anton 2026-12-04 (plan, with both review fixes).
+
+## Fix pass 1 (Session 1, from implementation-reviewer on `2f0a835..acfd6ef`)
+
+Flag [untested]: DC4's wrapper `title` branches (`OffenceFormation.jsx` `OlBlock` `photoTitle`) have no test. Change **only** `src/components/teams/OffenceFormation.test.jsx`: add one `it` — "the photo hover text says where the photo comes from" — rendering the existing lineman fixture and asserting, for the headshot wrapper (the parent element of the `headshot` img or `headshot-fallback` span inside each `dc-slot-*`):
+- unmapped with `espnId` (the test-3 lineman) → `title` exactly `Photo from ESPN. No Sleeper match, so the name opens no profile`;
+- unmapped without `espnId` (the 7a "No Id" lineman) → `title` exactly `No photo: this lineman's id has no Sleeper match`;
+- mapped (the RT `9001` lineman) and an empty slot (a slot with `[]`) → no `title` attribute.
+Fails if the two unmapped texts are swapped, or a mapped/empty card gets a title. Red: swap the two strings in `photoTitle` → fails; restore. Leave all source, other tests and docs untouched. Commit as "Pop-up fixes C fix pass 1: test the lineman photo hover text"; run `npm test`, `npm run lint`.
