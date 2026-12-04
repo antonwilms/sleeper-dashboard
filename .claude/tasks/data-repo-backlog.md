@@ -96,7 +96,7 @@ S4a (`scripts/dynasty-rework-run.mjs`) copied S3's private stats helpers before 
 `data-catalog.md` → nflverse oline: "Consumption: capture-only — no app … path reads this family" is now false — the app's `/teams/:abbr?view=depth` reads the latest `states[]` entry per team (`src/api/nflOline.js`). Update that line to name the consumer and CR-35, and treat the `teams[abbr].states[].{dt, date, ol[].{slot, rank, name, gsisId, espnId}}` shape as a contract (`MIN_OLINE_ROWS` stays internal — the app has no floor). Also note: only ~25% of OL entries carry a `gsisId`/`espnId` Sleeper knows; if the data repo can add a `sleeperId` per OL entry, the app's `resolveOlSleeperId` would read it first (a separate app slice).
 
 ### D-92 · CR-02: the app reads `TEAM_*` season-totals keys
-**Found:** popup-fixes-b (the commit adding `src/utils/olineRank.js`; `.claude/tasks/popup-fixes-b-oline-rank.md`) · **Blocking:** no (the prune already skips `TEAM_*` rows) · **Size:** small
+**Found:** popup-fixes-b (b3178a1; `.claude/tasks/popup-fixes-b-oline-rank.md`) · **Blocking:** no (the prune already skips `TEAM_*` rows) · **Size:** small
 The app now reads `TEAM_*` season-totals rows' `team`, `pass_att`, `pass_sack`, `rush_att`, `rush_yd`, `rush_yac` (`src/utils/olineRank.js`). Add those keys to the data side's CR-02 note and a test that `prunePlayerStats` leaves them on `TEAM_*` rows.
 
 ---
