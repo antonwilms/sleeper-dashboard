@@ -1,5 +1,6 @@
 import { DegradedBlock } from './DegradedBlock'
 import { TIER_RANKS } from '../../utils/overviewPerformance'
+import { TIER_BANDS, TIER_BAR, TIER_LABEL } from './tierScale'
 
 // The pop-up Overview's Performance card body: points per game per season against that season's position
 // tiers, and one season's weekly position finishes. Props only: every number comes from
@@ -9,8 +10,6 @@ const PLOT = { left: 16, right: 540, top: 12, bottom: 176 }
 const SEG_HALF = 24
 const LABEL_X = 548
 const BAND_FILL = ['fill-dp-up/15', 'fill-dp-up/10', 'fill-dp-up/5']
-const STRIP_BAR = { top12: 'bg-dp-up', top24: 'bg-dp-up/45', rest: 'bg-dp-slate-2' }
-const LEGEND = [['bg-dp-up', 'top 12'], ['bg-dp-up/45', '13–24'], ['bg-dp-slate-2', '25+']]
 
 function CardHead({ title, caption }) {
   return (
@@ -124,7 +123,7 @@ function WeekColumn({ week, maxPoints }) {
     body = (
       <>
         <span className="font-dp-mono text-xs text-dp-text-4">{Math.round(points)}</span>
-        <div data-testid={`perf-week-${week.week}-bar`} className={`w-full rounded-t-[3px] ${STRIP_BAR[band]}`} style={{ height: `${height}px` }} />
+        <div data-testid={`perf-week-${week.week}-bar`} className={`w-full rounded-t-[3px] ${TIER_BAR[band]}`} style={{ height: `${height}px` }} />
       </>
     )
   } else if (kind === 'bye' || kind === 'dnp') {
@@ -168,7 +167,7 @@ function WeeklyStripBlock({ position, strip, stripSeason, stripLabel }) {
           {strip.played === 0 ? 'No games yet' : `${strip.top12} of ${strip.played} games as a top-12 ${position}`}
         </span>
         <span className="ml-auto flex items-center gap-3 text-xs text-dp-muted">
-          {LEGEND.map(([cls, text]) => (
+          {TIER_BANDS.map(b => [TIER_BAR[b], TIER_LABEL[b]]).map(([cls, text]) => (
             <span key={text} className="flex items-center gap-1.5">
               <span aria-hidden="true" className={`inline-block h-2 w-3 rounded-sm ${cls}`} />
               {text}

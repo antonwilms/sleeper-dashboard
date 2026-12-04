@@ -34,7 +34,6 @@ import { buildFactStrip } from '../../utils/factStrip'
 import { useMarketWindowId } from '../../hooks/useMarketWindowId'
 import { availableWindows, defaultWindow, buildWindowStats } from '../../utils/marketWindowStats'
 import { MARKET_METRICS, rankWindow } from '../../utils/marketMetrics'
-import { buildWindowWeeks, weeklyMedians } from '../../utils/marketWeekly'
 import { rankOptionsFor } from '../market/factViews'
 import { MICRO_CHIP, MICRO_LABEL, RANK_TEXT } from './typeScale'
 
@@ -463,20 +462,13 @@ export function PlayerDetailModal({
     () => (windowStats ? rankWindow(windowStats, MARKET_METRICS, rankOptionsFor(activeWindow)) : null),
     [windowStats, activeWindow]
   )
-  // PROVISIONAL(heuristic): an FP/G median can rest on ratio-scaled weekly points · the row has no served weeklyStats, or they did not sum to the season · weeklyStats on every played row (D-47)
-  const stripMedian = useMemo(() => {
-    if (!windowStats?.get(playerId)) return null
-    const weeks = buildWindowWeeks({ window: activeWindow, careerStats, currentSeasonTotals, pids: [playerId] }).get(playerId)
-    return weeklyMedians(weeks, MARKET_METRICS.filter(m => m.kind === 'perGame')).fpPerG ?? null
-  }, [windowStats, activeWindow, careerStats, currentSeasonTotals, playerId])
   const factItems = useMemo(
     () => buildFactStrip({
       position: player.position,
       ws: windowStats?.get(playerId) ?? null,
       rank: windowRanks?.[playerId] ?? null,
-      fpPerGMedian: stripMedian,
     }),
-    [player.position, windowStats, windowRanks, playerId, stripMedian]
+    [player.position, windowStats, windowRanks, playerId]
   )
 
   const header = ownerLabel => (

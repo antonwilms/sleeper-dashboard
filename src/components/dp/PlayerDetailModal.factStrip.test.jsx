@@ -160,8 +160,7 @@ describe('PlayerDetailModal — fact strip against Market', () => {
     cleanup()
 
     renderModal('r1')
-    expect(ids()).toContain('carryShare')
-    expect(ids()).not.toContain('tgtShare')
+    expect(ids()).toEqual(['fpPerG', 'fp', 'snapPct', 'carryShare', 'tgtShare'])
     cleanup()
 
     // 2024: w4 has 5 games, under half of the pool's 26.

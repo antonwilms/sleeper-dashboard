@@ -1,4 +1,5 @@
 import { DefinitionPopover } from './DefinitionPopover'
+import { TIER_BAR, TIER_TEXT } from './tierScale'
 
 // The pop-up header's five-stat strip (items from utils/factStrip.js). Props-only; reads no context.
 export function FactStrip({ items, position }) {
@@ -19,15 +20,15 @@ export function FactStrip({ items, position }) {
               <span
                 data-testid={`fact-${item.id}-rank`}
                 title={`#${item.rank.rank} of ${item.rank.of} ${position}s`}
-                className="font-dp-mono text-sm font-semibold text-dp-up-text"
+                className={`font-dp-mono text-sm font-semibold ${TIER_TEXT[item.band]}`}
               >
                 {position}{item.rank.rank}
               </span>
             )}
           </div>
           {item.rank && (
-            <div data-testid={`fact-${item.id}-track`} data-fill={item.fill.toFixed(4)} className="relative h-1 mt-1.5 rounded-full bg-dp-border-row">
-              <div className="bg-dp-up h-1 rounded-full" style={{ width: `${item.fill * 100}%` }} />
+            <div data-testid={`fact-${item.id}-track`} data-fill={item.fill.toFixed(4)} data-band={item.band} className="relative h-1 mt-1.5 rounded-full bg-dp-border-row">
+              <div data-testid={`fact-${item.id}-fill`} className={`${TIER_BAR[item.band]} h-1 rounded-full`} style={{ width: `${item.fill * 100}%` }} />
               {item.ticks.map(t => (
                 <div
                   key={t.k}
@@ -38,8 +39,6 @@ export function FactStrip({ items, position }) {
               ))}
             </div>
           )}
-          {/* PROVISIONAL(heuristic): an FP/G median can rest on ratio-scaled weekly points · the row has no served weeklyStats, or they did not sum to the season · weeklyStats on every played row (D-47) */}
-          {item.note != null && <div className="text-xs text-dp-muted mt-1.5">{item.note}</div>}
         </div>
       ))}
     </div>
