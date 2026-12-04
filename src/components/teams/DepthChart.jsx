@@ -9,6 +9,7 @@ import {
   depthChartWindow, depthChartLines, depthChartWindowStats, buildStarterFacts,
 } from '../../utils/depthChartStats'
 import { injuryShort } from '../../utils/injuryStatus'
+import { MICRO_CHIP, MICRO_LABEL } from '../dp/typeScale'
 
 // Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's Team tab. The
 // offence view is the formation (teams/OffenceFormation.jsx) plus the usage split; defence and special
@@ -25,7 +26,7 @@ function Backups({ entries }) {
   return (
     <div className="mt-1 flex flex-col gap-0.5">
       {entries.slice(1).map((e, i) => (
-        <div key={e.id} className="text-[11.5px] text-dp-muted">{i + 2}. {e.name}</div>
+        <div key={e.id} className="text-xs text-dp-muted">{i + 2}. {e.name}</div>
       ))}
     </div>
   )
@@ -36,12 +37,12 @@ function FantasyEntry({ entry, owner, myTeamName, onOpen, starter, rank }) {
   const short = injuryShort(entry.injuryStatus)
   return (
     <div className={`${mine ? 'bg-dp-up/10 rounded' : ''} ${starter ? '' : 'mt-1'}`}>
-      {!starter && <span className="text-[11.5px] text-dp-muted">{rank}. </span>}
+      {!starter && <span className="text-xs text-dp-muted">{rank}. </span>}
       <button
         type="button"
         data-testid={`dc-player-${entry.id}`}
         onClick={() => onOpen?.(entry.id)}
-        className={`text-left ${starter ? 'text-[13px] font-semibold text-dp-text' : 'text-[11.5px] text-dp-muted'} hover:underline`}
+        className={`text-left ${starter ? 'text-[13px] font-semibold text-dp-text' : 'text-xs text-dp-muted'} hover:underline`}
       >
         {entry.name}
       </button>
@@ -49,11 +50,11 @@ function FantasyEntry({ entry, owner, myTeamName, onOpen, starter, rank }) {
         <span
           data-testid={`dc-injury-${entry.id}`}
           title={entry.injuryStatus + (entry.injuryBodyPart ? ' · ' + entry.injuryBodyPart : '')}
-          className="font-dp-mono text-[10px] text-dp-down-text ml-1"
+          className="font-dp-mono text-xs text-dp-down-text ml-1"
         >{short}</span>
       )}
       {owner != null && (
-        <div className={`text-[10.5px] ${mine ? 'text-dp-up-text' : 'text-dp-muted'}`}>{mine ? 'Your team' : owner}</div>
+        <div className={`text-xs ${mine ? 'text-dp-up-text' : 'text-dp-muted'}`}>{mine ? 'Your team' : owner}</div>
       )}
     </div>
   )
@@ -63,7 +64,7 @@ function SlotCard({ testId, label, entries, fantasy = false, owners, myTeamName,
   const starter = entries[0]
   return (
     <div data-testid={testId} className={CARD}>
-      <div className="font-dp-mono text-[10px] tracking-[0.08em] uppercase text-dp-muted-2 mb-1">{label}</div>
+      <div className={`${MICRO_LABEL} text-dp-muted-2 mb-1`}>{label}</div>
       {!starter ? (
         <div className="text-[13px] font-semibold text-dp-text">—</div>
       ) : fantasy ? (
@@ -188,7 +189,7 @@ export function DepthChart({
 
   return (
     <div className="flex flex-col gap-3">
-      <p data-testid="depth-caption" className="text-[11px] text-dp-muted">{caption}</p>
+      <p data-testid="depth-caption" className="text-xs text-dp-muted">{caption}</p>
 
       <div className="flex flex-wrap gap-1">
         {UNIT_VIEWS.map(v => (
@@ -244,7 +245,7 @@ export function DepthChart({
 
 function OffChartLine({ entries, onOpen }) {
   return (
-    <p data-testid="dc-offchart" className="text-[11.5px] text-dp-muted">
+    <p data-testid="dc-offchart" className="text-xs text-dp-muted">
       Not on the depth chart:{' '}
       {entries.map((e, i) => {
         const short = injuryShort(e.injuryStatus)
@@ -259,12 +260,12 @@ function OffChartLine({ entries, onOpen }) {
             >
               {e.name}
             </button>
-            <span className="font-dp-mono text-[10px]"> {e.position}</span>
+            <span className={`${MICRO_CHIP}`}> {e.position}</span>
             {short && (
               <span
                 data-testid={`dc-offchart-injury-${e.id}`}
                 title={e.injuryStatus + (e.injuryBodyPart ? ' · ' + e.injuryBodyPart : '')}
-                className="font-dp-mono text-[10px] text-dp-down-text ml-1"
+                className="font-dp-mono text-xs text-dp-down-text ml-1"
               >{short}</span>
             )}
           </Fragment>
@@ -277,8 +278,8 @@ function OffChartLine({ entries, onOpen }) {
 function OlOtherCard({ entries }) {
   return (
     <div data-testid="dc-other-OL" className={CARD}>
-      <div className="font-dp-mono text-[10px] tracking-[0.08em] uppercase text-dp-muted-2 mb-1">OL · other</div>
-      {entries.map((e, i) => <div key={`${e.name}-${i}`} className="text-[11.5px] text-dp-muted">{e.name}</div>)}
+      <div className={`${MICRO_LABEL} text-dp-muted-2 mb-1`}>OL · other</div>
+      {entries.map((e, i) => <div key={`${e.name}-${i}`} className="text-xs text-dp-muted">{e.name}</div>)}
     </div>
   )
 }

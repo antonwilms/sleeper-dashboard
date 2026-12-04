@@ -30,13 +30,13 @@ export function UsageSplit({ windowStats, playersMap, abbr, window, subjectId = 
               data-testid={`dc-usage-tab-${m.id}`}
               aria-pressed={metric === m.id}
               onClick={() => setMetric(m.id)}
-              className={`text-[11px] px-2 py-1 rounded-md border ${
+              className={`text-xs px-2 py-1 rounded-md border ${
                 metric === m.id ? 'bg-dp-up-bg border-dp-up-border text-dp-up-text' : 'border-dp-border text-dp-muted'
               }`}
             >{m.label}</button>
           ))}
         </div>
-        <span title={glossary.definition} className="text-[11px] text-dp-muted ml-auto text-right">
+        <span title={glossary.definition} className="text-xs text-dp-muted ml-auto text-right">
           {glossary.label} · {window.label}
         </span>
       </div>
@@ -57,7 +57,7 @@ export function UsageSplit({ windowStats, playersMap, abbr, window, subjectId = 
               <div data-testid="dc-usage-others" className="bg-dp-slate" style={{ width: `${(split.others / split.scale) * 100}%` }} />
             )}
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-dp-muted">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-dp-muted">
             {split.named.map(p => (
               <span key={p.id} data-testid={`dc-usage-legend-${p.id}`} className="flex items-center gap-1">
                 <span className={`inline-block w-2 h-2 rounded-[2px] ${colour(p)}`} />

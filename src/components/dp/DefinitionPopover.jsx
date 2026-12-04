@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CoveragePips } from './CoveragePips'
+import { MICRO_LABEL } from './typeScale'
 
 // dp-v2 Slice 1. Click, never hover — a hover-only trigger fails touch and keyboard both.
 // Only one popover open at a time is owned with local state per instance plus a click-outside
@@ -86,19 +87,19 @@ export function DefinitionPopover({ term, scope, gloss, percentiles, band, span,
           <div className="text-dp-text font-semibold text-[12px]">
             {term}{scope && <span className="text-dp-muted font-normal"> · {scope}</span>}
           </div>
-          {gloss && <div className="text-dp-text-3 text-[11px] mt-1">{gloss}</div>}
+          {gloss && <div className="text-dp-text-3 text-xs mt-1">{gloss}</div>}
 
           {(p10 != null || p50 != null || p90 != null) && (
             <div className="mt-2">
-              <div className="flex items-center justify-between text-[10px] font-dp-mono text-dp-text-4">
+              <div className="flex items-center justify-between text-xs font-dp-mono text-dp-text-4">
                 <span>{p10}</span>
                 <span>{p50}</span>
                 <span>{p90}</span>
               </div>
-              <div className="mt-1 text-dp-text-3 text-[10px]">
+              <div className="mt-1 text-dp-text-3 text-xs">
                 {subjectPct != null && `subject at p${subjectPct}`}
               </div>
-              <div className="font-dp-mono text-[9px] tracking-[0.06em] text-dp-muted-3 mt-1">
+              <div className={`${MICRO_LABEL} text-dp-muted-3 mt-1`}>
                 LEAGUE 10th → 90th · RAW VALUE, NOT RANK
               </div>
             </div>
@@ -107,12 +108,12 @@ export function DefinitionPopover({ term, scope, gloss, percentiles, band, span,
           {(band != null || span != null) && (
             <div className="mt-2 flex items-center gap-1.5">
               <CoveragePips band={band} />
-              {span && <span className="text-dp-text-4 text-[10px]">{span}</span>}
+              {span && <span className="text-dp-text-4 text-xs">{span}</span>}
             </div>
           )}
 
           {field && (
-            <div className="font-dp-mono text-[10px] text-dp-text-4 mt-2" style={{ wordBreak: 'break-all' }}>
+            <div className="font-dp-mono text-xs text-dp-text-4 mt-2" style={{ wordBreak: 'break-all' }}>
               {field}
             </div>
           )}

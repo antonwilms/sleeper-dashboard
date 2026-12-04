@@ -88,7 +88,7 @@ export function DistributionSection({ careerStats, playerId, consistency }) {
         </div>
         <div className="flex gap-1.5 mt-1.5">
           {buckets.map(b => (
-            <div key={b.id} className="flex-1 text-center text-[10px] text-dp-muted">{b.label}</div>
+            <div key={b.id} className="flex-1 text-center text-xs text-dp-muted">{b.label}</div>
           ))}
         </div>
       </div>
@@ -101,12 +101,12 @@ export function DistributionSection({ careerStats, playerId, consistency }) {
         <ShapeRow testId="dist-under10" label="Under 10" value={`${under10} of ${pooledGames}`} />
         <div className="flex items-center gap-1.5 pt-1">
           <CoveragePips band={band} />
-          <span className="text-[11px] text-dp-muted-2">{window}y</span>
+          <span className="text-xs text-dp-muted-2">{window}y</span>
         </div>
       </div>
     </div>
     {basisCopy && (
-      <p data-testid="dist-basis" className="mt-2 text-[11px] text-dp-muted">{basisCopy}</p>
+      <p data-testid="dist-basis" className="mt-2 text-xs text-dp-muted">{basisCopy}</p>
     )}
     </div>
   )

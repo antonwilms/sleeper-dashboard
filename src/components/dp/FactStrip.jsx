@@ -9,7 +9,7 @@ export function FactStrip({ items, position }) {
         <div key={item.id} data-testid={`fact-${item.id}`}>
           <div>
             <DefinitionPopover term={item.term} gloss={item.gloss}>
-              <span className="text-[11px] text-dp-muted">{item.label}</span>
+              <span className="text-xs text-dp-muted">{item.label}</span>
             </DefinitionPopover>
           </div>
           <div className="flex items-baseline gap-1.5">
@@ -19,7 +19,7 @@ export function FactStrip({ items, position }) {
               <span
                 data-testid={`fact-${item.id}-rank`}
                 title={`#${item.rank.rank} of ${item.rank.of} ${position}s`}
-                className="font-dp-mono text-xs font-semibold text-dp-up-text"
+                className="font-dp-mono text-sm font-semibold text-dp-up-text"
               >
                 {position}{item.rank.rank}
               </span>
@@ -39,7 +39,7 @@ export function FactStrip({ items, position }) {
             </div>
           )}
           {/* PROVISIONAL(heuristic): an FP/G median can rest on ratio-scaled weekly points · the row has no served weeklyStats, or they did not sum to the season · weeklyStats on every played row (D-47) */}
-          {item.note != null && <div className="text-[11px] text-dp-muted mt-1.5">{item.note}</div>}
+          {item.note != null && <div className="text-xs text-dp-muted mt-1.5">{item.note}</div>}
         </div>
       ))}
     </div>

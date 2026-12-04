@@ -282,11 +282,13 @@
   background-image: repeating-linear-gradient(45deg, var(--color-dp-bye-stripe) 0 1.5px, transparent 1.5px 4px);
 }
 
-/* Depth-chart formation (teams/OffenceFormation.jsx). One DOM: a stacked list below md, the field from md. */
+/* Depth-chart formation (teams/OffenceFormation.jsx). One DOM: a stacked list below 1180px, the field from
+   1180px. The media query is literal because media queries cannot read --breakpoint-dpwide; keep the two equal.
+   `safe` keeps a field wider than its container scrollable from its left edge instead of clipping it. */
 .dc-formation { display: grid; grid-template-columns: 1fr; row-gap: 16px;
   grid-template-areas: "qb" "rb" "lwr" "swr" "rwr" "te" "ol"; }
-@media (width >= 48rem) { .dc-formation { column-gap: 12px; row-gap: 20px;
-  grid-template-columns: 1fr 1fr 3fr 1fr 1fr;
+@media (width >= 1180px) { .dc-formation { column-gap: 10px; row-gap: 14px; justify-content: safe center;
+  grid-template-columns: repeat(2, minmax(120px, 160px)) max-content repeat(2, minmax(120px, 160px));
   grid-template-areas: "lwr . ol te rwr" ". swr qb . ." ". . . rb ."; } }
 
 /* Dark token overrides — the only live branch since dp-v2 Slice 0 (dark-only, .dark unconditional). */

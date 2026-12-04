@@ -85,7 +85,7 @@ function GameLogTable({ rows, cols, basisCopy }) {
   return (
     <div>
     <div className="overflow-x-auto">
-      <table className="w-full text-[11px] font-dp-mono border-collapse">
+      <table className="w-full text-xs font-dp-mono border-collapse">
         <thead>
           <tr className="text-dp-muted text-left">
             <th className="pr-2 py-1 font-normal">WK</th>
@@ -123,7 +123,7 @@ function GameLogTable({ rows, cols, basisCopy }) {
       </table>
     </div>
     {basisCopy && hasFinitePts && (
-      <p data-testid="game-log-basis" className="mt-2 text-[11px] text-dp-muted">{basisCopy}</p>
+      <p data-testid="game-log-basis" className="mt-2 text-xs text-dp-muted">{basisCopy}</p>
     )}
     </div>
   )

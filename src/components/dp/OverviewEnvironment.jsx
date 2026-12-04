@@ -26,7 +26,7 @@ function HeatCell({ metric, cell }) {
       style={shaded ? { backgroundColor: scaleCss(cell.shade), color: scaleInk(cell.shade) } : undefined}
     >
       {SERIES_METRIC_META[metric].format(cell.value)}
-      {cell.rank != null && <span className="text-[10.5px] opacity-75">{` #${cell.rank}`}</span>}
+      {cell.rank != null && <span className="text-xs opacity-75">{` #${cell.rank}`}</span>}
     </td>
   )
 }
@@ -48,7 +48,7 @@ function Body({ heatmap }) {
           <tr>
             <th aria-label="Metric" />
             {seasons.map((season, i) => (
-              <th key={season} className="font-dp-mono text-[11px] font-normal text-dp-muted text-center">
+              <th key={season} className="font-dp-mono text-xs font-normal text-dp-muted text-center">
                 <div data-testid={`env-season-${season}`}>{season}</div>
                 {/* PROVISIONAL(no-data): team line reads — for a season with no resolved team · the player has no careerStats row with a team that season · a careerStats row with a team for that season */}
                 {traded && <div data-testid={`env-team-${season}`}>{teams[i] ?? '—'}</div>}

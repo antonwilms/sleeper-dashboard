@@ -79,13 +79,18 @@ describe('PlayerDetailModal — depth chart (Team tab)', () => {
     expect(screen.getByTestId('dc-rank-wr1').textContent).toBe(`WR${railRank} · ${points} pts`)
   })
 
-  it('16: only the subject\'s headshot is ringed', () => {
+  it('16: only the subject\'s card is ringed', () => {
     const { container } = renderModal('wr1')
     const ringed = container.querySelectorAll('[data-subject="true"]')
     expect(ringed).toHaveLength(1)
     expect(screen.getByTestId('dc-slot-LWR').contains(ringed[0])).toBe(true)
     expect(ringed[0].className).toContain('ring-2')
     expect(screen.getByTestId('dc-slot-QB').querySelector('[data-subject]')).toBeNull()
+    expect(ringed[0]).toBe(screen.getByTestId('dc-card-wr1'))
+    expect(within(ringed[0]).getByTestId('dc-player-wr1')).toBeInTheDocument()
+    const others = [...container.querySelectorAll('[data-testid^="dc-card-"]')].filter(el => el !== ringed[0])
+    expect(others.length).toBeGreaterThan(0)
+    expect(others.filter(el => el.className.includes('ring-2'))).toEqual([])
   })
 
   it('17: the depth chart sits above Environment on the Team tab', () => {

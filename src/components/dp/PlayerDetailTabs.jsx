@@ -3,13 +3,15 @@ import { useProfileData } from '../../context/ProfileDataContext'
 import { computeConsistency } from '../../utils/outlookConsistency'
 import { PlayerCell } from './cells'
 import { PlayerDetailModal } from './PlayerDetailModal'
+import { MICRO_CHIP, MICRO_LABEL } from './typeScale'
 
 // The pop-up's shell (1b Slice v) — scrim, panel, tab strip, compare matrix, and the
 // "+ Add player to compare" dropdown. Renders PlayerDetailModal (body-only since this slice) for
 // whichever tab is active. App.jsx owns the tabs[]/activeTab state and the open/close/select
 // callbacks; this component's own state is the dropdown's open/closed flag and `bodyTab`, the
 // body's selected tab (Overview … Model). It lives here because the body remounts per player: the
-// choice carries across player switches and resets when the pop-up closes.
+// choice carries across player switches and resets when the pop-up closes. The panel is full-screen
+// below md and 96% × 96% of the viewport, centred (at most 1920px wide), from md.
 
 const SUGGESTION_COUNT = 5
 
@@ -40,7 +42,7 @@ function TabButton({ playerId, label, position, active, onSelect, onClose }) {
       }`}
     >
       <button onClick={onSelect} className="flex items-center gap-1.5">
-        <span className="font-dp-mono text-[10px] px-1.5 py-0.5 rounded bg-dp-chip text-dp-text-3">{position}</span>
+        <span className={`${MICRO_CHIP} px-1.5 py-0.5 rounded bg-dp-chip text-dp-text-3`}>{position}</span>
         <span>{label}</span>
       </button>
       <button onClick={onClose} aria-label={`Close ${label}`} className="text-dp-muted-2 hover:text-dp-text-2 leading-none">
@@ -159,8 +161,8 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
   return (
     <>
       <div className="fixed inset-0 z-40 bg-[rgba(6,7,9,0.74)]" onClick={onCloseAll} />
-      <div className="fixed inset-0 z-50 flex items-stretch justify-center p-[26px] pointer-events-none">
-        <div className="pointer-events-auto flex-1 max-w-[1320px] bg-dp-chrome border border-dp-border-raised rounded-[14px] shadow-[0_30px_90px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden">
+      <div className="fixed inset-0 z-50 flex items-stretch md:items-center justify-center pointer-events-none">
+        <div data-testid="popup-panel" className="pointer-events-auto flex flex-col overflow-hidden bg-dp-chrome w-full h-full md:w-[96vw] md:h-[96vh] md:max-w-[1920px] md:border md:border-dp-border-raised md:rounded-[14px] md:shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
           {/* Tab strip */}
           <div className="flex items-end gap-1 px-4 pt-2.5 border-b border-dp-border bg-dp-canvas">
             {tabData.map(d => (
@@ -198,7 +200,7 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
                       className="flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer hover:bg-dp-row-self"
                     >
                       <div className="flex-1 min-w-0"><PlayerCell row={r} /></div>
-                      <span className="font-dp-mono text-[11px] text-dp-muted shrink-0">{r.dynastyScore.score}</span>
+                      <span className="font-dp-mono text-xs text-dp-muted shrink-0">{r.dynastyScore.score}</span>
                     </div>
                   ))}
                 </div>
@@ -216,7 +218,7 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr>
-                    <th className="text-left px-2.5 py-1 font-dp-mono text-[10px] tracking-[0.08em] text-dp-muted font-normal">COMPARE</th>
+                    <th className={`${MICRO_LABEL} text-left px-2.5 py-1 text-dp-muted font-normal`}>COMPARE</th>
                     {tabData.map(d => (
                       <th key={d.playerId} className="text-right px-2.5 py-1 text-xs font-semibold text-dp-text-strong">{d.name}</th>
                     ))}
@@ -226,7 +228,7 @@ export function PlayerDetailTabs({ tabs, activeTab, onSelectTab, onCloseTab, onC
                   {compareRows.map((row, ri) => (
                     <Fragment key={row.label}>
                       {row.group === 'model' && compareRows[ri - 1]?.group !== 'model' && (
-                        <tr data-testid="compare-divider-model"><td colSpan={tabData.length + 1} className="px-2.5 pt-2.5 pb-1 font-dp-mono text-[10px] tracking-[0.08em] text-dp-muted-2">Model</td></tr>
+                        <tr data-testid="compare-divider-model"><td colSpan={tabData.length + 1} className={`${MICRO_LABEL} px-2.5 pt-2.5 pb-1 text-dp-muted-2`}>Model</td></tr>
                       )}
                       <tr className="border-t border-dp-border-row">
                         <td className="px-2.5 py-1 text-dp-muted">{row.label}</td>

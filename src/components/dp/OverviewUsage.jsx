@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { DefinitionPopover } from './DefinitionPopover'
 import { buildUsageGrid } from '../../utils/usageEfficiency'
+import { RANK_TEXT } from './typeScale'
 
 // The pop-up Overview's Usage card body: one small chart per usage-grid row. Props only. Values, ranks and
 // bands come from usageEfficiency.buildUsageGrid — the Usage tab's own call — and this component only
@@ -76,7 +77,7 @@ function Mini({ position, row, columns }) {
   const marker = latest == null ? null : !latest.qualified ? `<${column.minGp} g` : latest.lowVolume ? 'low vol' : null
   return (
     <div data-testid={`usage-mini-${row.id}`} className="min-w-0">
-      <div className="text-[11px]">
+      <div className="text-xs">
         <DefinitionPopover term={row.meta.label} gloss={row.meta.note}>
           <span className="text-dp-muted">{row.meta.label}</span>
         </DefinitionPopover>
@@ -90,15 +91,15 @@ function Mini({ position, row, columns }) {
           <span
             data-testid={`usage-mini-${row.id}-rank`}
             title={`#${latest.rank} of ${latest.of}`}
-            className={`font-dp-mono text-[11px] ${row.direction === 'neutral' ? 'text-dp-muted' : 'text-dp-up-text'}`}
+            className={`font-dp-mono ${RANK_TEXT} ${row.direction === 'neutral' ? 'text-dp-muted' : 'text-dp-up-text'}`}
           >
             {`${position}${latest.rank}`}
           </span>
-        ) : marker && <span className="font-dp-mono text-[10.5px] text-dp-muted">{marker}</span>}
-        {latest && index < columns.length - 1 && <span className="text-[10.5px] text-dp-muted">· {latest.season}</span>}
+        ) : marker && <span className="font-dp-mono text-xs text-dp-muted">{marker}</span>}
+        {latest && index < columns.length - 1 && <span className="text-xs text-dp-muted">· {latest.season}</span>}
       </div>
       <MiniChart row={row} />
-      <div className="flex justify-between font-dp-mono text-[10px] text-dp-muted">
+      <div className="flex justify-between font-dp-mono text-xs text-dp-muted">
         <span>{columns[0].season}</span>
         {columns.length > 1 && <span>{columns[columns.length - 1].season}</span>}
       </div>

@@ -36,6 +36,7 @@ import { availableWindows, defaultWindow, buildWindowStats } from '../../utils/m
 import { MARKET_METRICS, rankWindow } from '../../utils/marketMetrics'
 import { buildWindowWeeks, weeklyMedians } from '../../utils/marketWeekly'
 import { rankOptionsFor } from '../market/factViews'
+import { MICRO_CHIP, MICRO_LABEL, RANK_TEXT } from './typeScale'
 
 // Breakpoint variants here are the `dpwide:`/`max-dpwide:` tokens (--breakpoint-dpwide, src/index.css
 // @theme) — never an interpolated `max-[1180px]:`. Tailwind v4 scans class names as literal strings,
@@ -93,7 +94,7 @@ function IdentityRow({ playerId, player, ownerLabel, windows, activeWindow, onWi
         size={52}
         shapeClass="rounded-[12px]"
         badge={
-          <span data-testid="headshot-position" className="absolute -bottom-1 -right-1 font-dp-mono text-[10px] leading-none px-1 py-0.5 rounded bg-dp-chip text-dp-text-3 border border-dp-border">{player.position ?? '—'}</span>
+          <span data-testid="headshot-position" className={`${MICRO_CHIP} absolute -bottom-1 -right-1 leading-none px-1 py-0.5 rounded bg-dp-chip text-dp-text-3 border border-dp-border`}>{player.position ?? '—'}</span>
         }
         fallback={
           <div className="w-[52px] h-[52px] rounded-[12px] bg-dp-chip flex items-center justify-center font-dp-mono text-xs text-dp-text-4 shrink-0">
@@ -150,14 +151,14 @@ function CareerPpgChart({ testId, title, caption, bars }) {
         <div className="flex items-end gap-2.5 h-[200px]">
           {bars.map(b => (
             <div key={b.key} data-testid={`chart-bar-${b.key}`} className="flex-1 flex flex-col items-center gap-1.5">
-              <span className="font-dp-mono text-[11px] text-dp-text-4">{b.value.toFixed(1)}</span>
+              <span className="font-dp-mono text-xs text-dp-text-4">{b.value.toFixed(1)}</span>
               <div
                 className={`w-full rounded-t-[5px] rounded-b-[2px] ${
                   b.kind === 'projection' ? 'bg-dp-proj' : b.kind === 'latest' ? 'bg-dp-up' : 'bg-dp-slate'
                 }`}
                 style={{ height: `${Math.max(4, Math.round((b.value / maxBarValue) * 150))}px` }}
               />
-              <span className="text-[11px] text-dp-muted">{b.label}</span>
+              <span className="text-xs text-dp-muted">{b.label}</span>
             </div>
           ))}
         </div>
@@ -520,11 +521,11 @@ export function PlayerDetailModal({
       deltaClass: 'text-dp-text-3',
       // riskLabel (Low/Med/High) intentionally dropped from this note — thresholds are Slice
       // iv's open question (master-plan §5.4). Only real seasons-of-data ships.
-      labelMarker: <AgeCautionMarker kind={twoYear.kind} ageSource={twoYear.ageSource} />,
+      labelMarker: <AgeCautionMarker kind={twoYear.kind} ageSource={twoYear.ageSource} textClass="text-xs" />,
       note: (
         <>
           {seasonsOfData != null ? `${seasonsOfData} season${seasonsOfData === 1 ? '' : 's'}` : null}
-          <div><TwoYearRankCell entry={twoYear.entry} position={player.position} /></div>
+          <div><TwoYearRankCell entry={twoYear.entry} position={player.position} textClass={RANK_TEXT} /></div>
         </>
       ),
     },
@@ -635,40 +636,42 @@ export function PlayerDetailModal({
                 />
               </div>
             </div>
-            {USAGE_GRID_ROWS[player.position] && (
-              <div className="px-7 pb-6">
-                <div data-testid="overview-usage" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-                  <OverviewUsage
+            <div className="2xl:grid 2xl:grid-cols-2 2xl:gap-x-6 2xl:px-7">
+              {USAGE_GRID_ROWS[player.position] && (
+                <div className="px-7 pb-6 2xl:px-0 min-w-0">
+                  <div data-testid="overview-usage" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+                    <OverviewUsage
+                      careerStats={careerStats}
+                      playersMap={playersMap}
+                      playerId={playerId}
+                      position={player.position}
+                      axisSeasons={axisSeasons}
+                      gameLogsByYear={gameLogsByYear}
+                      currentSeasonTotals={currentSeasonTotals}
+                      liveUsable={liveUsable}
+                    />
+                  </div>
+                </div>
+              )}
+              <div className={`px-7 pb-6 2xl:px-0 min-w-0 ${USAGE_GRID_ROWS[player.position] ? '' : '2xl:col-span-2'}`}>
+                <div data-testid="overview-environment" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
+                  <OverviewEnvironment
                     careerStats={careerStats}
-                    playersMap={playersMap}
+                    teamContextByYear={teamContextByYear}
                     playerId={playerId}
-                    position={player.position}
-                    axisSeasons={axisSeasons}
-                    gameLogsByYear={gameLogsByYear}
-                    currentSeasonTotals={currentSeasonTotals}
-                    liveUsable={liveUsable}
+                    envAxisSeasons={envAxisSeasons}
                   />
                 </div>
-              </div>
-            )}
-            <div className="px-7 pb-6">
-              <div data-testid="overview-environment" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-                <OverviewEnvironment
-                  careerStats={careerStats}
-                  teamContextByYear={teamContextByYear}
-                  playerId={playerId}
-                  envAxisSeasons={envAxisSeasons}
-                />
               </div>
             </div>
           </div>
 
           {/* A sibling of the main column, never inside it: from dpwide it has its own scroll and does
               not move with the main column; below, it stacks underneath. */}
-          <div data-testid="overview-rail" className="w-full dpwide:w-[300px] shrink-0 dpwide:border-l border-dp-border bg-dp-chrome px-5 py-[22px] flex flex-col gap-[18px] dpwide:overflow-y-auto">
+          <div data-testid="overview-rail" className="w-full dpwide:w-[300px] 2xl:w-[360px] shrink-0 dpwide:border-l border-dp-border bg-dp-chrome px-5 py-[22px] flex flex-col gap-[18px] dpwide:overflow-y-auto">
             {inSeasonLayout && (
               <div data-testid="rail-sofar">
-                <div className="text-[11px]">
+                <div className="text-xs">
                   {/* The label classes sit on the trigger, not the row, so the popover panel does not inherit uppercase mono. */}
                   <DefinitionPopover term={GLOSSARY[TILE_GLOSSARY_IDS.sofar].label} gloss={GLOSSARY[TILE_GLOSSARY_IDS.sofar].definition}>
                     <span className="font-dp-mono tracking-[0.08em] text-dp-muted uppercase">{`${phase.liveSeason} SO FAR`}</span>
@@ -677,7 +680,7 @@ export function PlayerDetailModal({
                 <div className="flex items-baseline gap-1.5 mt-1.5">
                   <span className="font-dp-mono text-[21px] font-semibold text-dp-text">{soFar ? soFar.ppg.toFixed(1) : '—'}</span>
                 </div>
-                <div className="text-[11px] text-dp-muted mt-1">
+                <div className={`${RANK_TEXT} text-dp-muted mt-1`}>
                   {soFar
                     ? <>{soFar.posRank != null && <><RankPair prefix={player.position} rank={soFar.posRank} rankPpg={soFar.posRankPpg} />{' · '}</>}{soFar.games} G</>
                     : liveReady ? 'No games yet' : 'Weekly stats not loaded'}
@@ -686,7 +689,7 @@ export function PlayerDetailModal({
             )}
 
             <div data-testid="rank-rail">
-              <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2 mb-2.5">
+              <div className={`${MICRO_LABEL} text-dp-muted-2 mb-2.5`}>
                 {inSeasonLayout ? `RANK · ${phase.liveSeason} SO FAR` : mostRecentSeason != null ? `RANK · ${mostRecentSeason}` : 'RANK'}
               </div>
               {inSeasonLayout && railPeers.length === 0 ? (
@@ -694,7 +697,7 @@ export function PlayerDetailModal({
               ) : (
               <div className="flex flex-col gap-1.5">
                 {railPeers.length > 0 && (
-                  <div data-testid="rank-rail-head" className="flex items-center gap-2.5 px-2 font-dp-mono text-[9px] tracking-[0.1em] text-dp-muted-2">
+                  <div data-testid="rank-rail-head" className={`${MICRO_LABEL} flex items-center gap-2.5 px-2 text-dp-muted-2`}>
                     <span className="w-[28px]" title="Rank by total points">TOT</span>
                     <span className="w-[28px]" title={RANK_PAIR_TITLE}>/G</span>
                     <span className="flex-1" />
@@ -709,12 +712,12 @@ export function PlayerDetailModal({
                       key={p.player_id}
                       className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md ${p.player_id === playerId ? 'bg-dp-up-bg' : ''}`}
                     >
-                      <span data-testid="rail-rank-tot" className="font-dp-mono text-[11px] text-dp-muted w-[28px]">{p.positionRank}</span>
-                      <span data-testid="rail-rank-ppg" className="font-dp-mono text-[11px] text-dp-muted w-[28px]">{p.positionRankPpg ?? '—'}</span>
-                      <span className={`flex-1 text-xs truncate ${p.player_id === playerId ? 'text-dp-up-text' : 'text-dp-text-2'}`}>
+                      <span data-testid="rail-rank-tot" className={`font-dp-mono ${RANK_TEXT} text-dp-muted w-[28px]`}>{p.positionRank}</span>
+                      <span data-testid="rail-rank-ppg" className={`font-dp-mono ${RANK_TEXT} text-dp-muted w-[28px]`}>{p.positionRankPpg ?? '—'}</span>
+                      <span className={`flex-1 ${RANK_TEXT} truncate ${p.player_id === playerId ? 'text-dp-up-text' : 'text-dp-text-2'}`}>
                         {p.full_name}
                       </span>
-                      <span data-testid="rail-ppg" className={`font-dp-mono text-xs ${p.player_id === playerId ? 'text-dp-up-text' : 'text-dp-text-2'}`}>
+                      <span data-testid="rail-ppg" className={`font-dp-mono ${RANK_TEXT} ${p.player_id === playerId ? 'text-dp-up-text' : 'text-dp-text-2'}`}>
                         {p.ppg != null ? p.ppg.toFixed(1) : '—'}
                       </span>
                     </div>
@@ -752,7 +755,7 @@ export function PlayerDetailModal({
                     aria-label="Game log season"
                     value={gameLogSeason}
                     onChange={e => setPickedGameLogSeason(Number(e.target.value))}
-                    className="font-dp-mono text-[11px] bg-dp-chip text-dp-text-2 border border-dp-border rounded-md px-2 py-1"
+                    className="font-dp-mono text-xs bg-dp-chip text-dp-text-2 border border-dp-border rounded-md px-2 py-1"
                   >
                     {gameLogSeasons.map(s => (
                       <option key={s} value={s}>
@@ -822,13 +825,13 @@ export function PlayerDetailModal({
                     <span className="text-xs text-dp-text-2 w-[112px] inline-block truncate text-left">In-season Opp/G</span>
                   </DefinitionPopover>
                   {inSeasonOpp === undefined ? (
-                    <span className="font-dp-mono text-xs text-dp-muted">— <span className="font-sans text-[11px]">No in-progress season loaded</span></span>
+                    <span className="font-dp-mono text-xs text-dp-muted">— <span className="font-sans text-xs">No in-progress season loaded</span></span>
                   ) : oppBeforeAfter(inSeasonOpp) != null ? (
                     <span className="font-dp-mono text-xs text-dp-text">{oppBeforeAfter(inSeasonOpp)}</span>
                   ) : inSeasonOpp?.newRole ? (
                     <span className="font-dp-mono text-xs text-dp-text">
                       {inSeasonOpp.oppNow.toFixed(1)} this season
-                      <span title={NEW_ROLE_TITLE} className="ml-1 font-dp-mono text-[10px] px-1.5 py-0.5 rounded bg-dp-chip text-dp-text-2 whitespace-nowrap">new role</span>
+                      <span title={NEW_ROLE_TITLE} className="ml-1 font-dp-mono text-xs px-1.5 py-0.5 rounded bg-dp-chip text-dp-text-2 whitespace-nowrap">new role</span>
                     </span>
                   ) : (
                     <span className="font-dp-mono text-xs text-dp-muted">—</span>
@@ -886,7 +889,7 @@ export function PlayerDetailModal({
               <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
                 {tiles.map(t => (
                   <div key={t.key} data-testid={`tile-${t.key}`}>
-                    <div className="text-[11px]">
+                    <div className="text-xs">
                       {/* The label classes sit on the trigger, not the row, so the popover panel does not inherit uppercase mono. */}
                       <DefinitionPopover term={GLOSSARY[t.glossaryId].label} gloss={GLOSSARY[t.glossaryId].definition}>
                         <span className="font-dp-mono tracking-[0.08em] text-dp-muted uppercase">{t.label}</span>
@@ -901,13 +904,13 @@ export function PlayerDetailModal({
                         </span>
                       )}
                     </div>
-                    {t.note && <div className="text-[11px] text-dp-muted mt-1">{t.note}</div>}
+                    {t.note && <div className="text-xs text-dp-muted mt-1">{t.note}</div>}
                   </div>
                 ))}
               </div>
             </div>
             {seasonLag && (
-              <p data-testid="season-lag-note" className="text-[11px] text-dp-muted">
+              <p data-testid="season-lag-note" className="text-xs text-dp-muted">
                 The {phase.lastCompleteSeason} season is over. These tiles compare {mostRecentSeason} with {mostRecentSeason + 1} until Sleeper rolls over to {phase.lastCompleteSeason + 1}.
               </p>
             )}
@@ -924,7 +927,7 @@ export function PlayerDetailModal({
 
             <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
               <div className="text-[13px] font-semibold text-dp-text mb-1">What drives the score</div>
-              <p className="text-[11px] text-dp-muted mb-3.5">Relative contribution — bars don't sum to the score.</p>
+              <p className="text-xs text-dp-muted mb-3.5">Relative contribution — bars don't sum to the score.</p>
               {driverRows.length === 0 ? (
                 dynastyScore.signals?.isProspect ? (
                   // Prospect path: components are deliberately null, not missing — the score
@@ -957,9 +960,9 @@ export function PlayerDetailModal({
                           <div className="h-1.5 rounded-[3px] bg-dp-up" style={{ width: `${Math.max(0, Math.min(100, d.value))}%` }} />
                         </div>
                         <span className="font-dp-mono w-[26px] text-right text-dp-text">{d.value}</span>
-                        <span className="font-dp-mono w-[30px] text-right text-dp-muted-2 text-[11px]">{Math.round(d.weight * 100)}%</span>
+                        <span className="font-dp-mono w-[30px] text-right text-dp-muted-2 text-xs">{Math.round(d.weight * 100)}%</span>
                       </div>
-                      <div className="text-[11px] text-dp-muted ml-[114px] mt-0.5">{d.note}</div>
+                      <div className="text-xs text-dp-muted ml-[114px] mt-0.5">{d.note}</div>
                     </div>
                   ))}
                 </div>
@@ -969,14 +972,14 @@ export function PlayerDetailModal({
             {badges.length > 0 && (
               <div data-testid="model-signals" className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
                 <div>
-                  <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2 mb-2.5">SIGNALS</div>
+                  <div className={`${MICRO_LABEL} text-dp-muted-2 mb-2.5`}>SIGNALS</div>
                   <div className="flex flex-col gap-2">
                     {badges.map(b => (
                       <div key={b.key} className="flex gap-2.5 items-start">
                         <span className={`w-[5px] h-[5px] rounded-full mt-1.5 shrink-0 ${TONE_DOT[b.tone]}`} />
                         <div>
                           <div className="text-xs font-semibold text-dp-text-strong">{b.label}</div>
-                          <div className="text-[11px] text-dp-muted leading-relaxed">{b.body}</div>
+                          <div className="text-xs text-dp-muted leading-relaxed">{b.body}</div>
                         </div>
                       </div>
                     ))}
@@ -1015,8 +1018,8 @@ export function PlayerDetailModal({
                               <div className="flex-1 h-[5px] rounded-[3px] bg-dp-border-row overflow-hidden">
                                 <div className="h-[5px] rounded-[3px] bg-dp-up" style={{ width: `${c.similarity}%` }} />
                               </div>
-                              <span className="font-dp-mono text-[11px] text-dp-muted w-[34px] text-right">{c.similarity}%</span>
-                              <span className="text-[11px] text-dp-muted w-[96px] text-right">
+                              <span className="font-dp-mono text-xs text-dp-muted w-[34px] text-right">{c.similarity}%</span>
+                              <span className="text-xs text-dp-muted w-[96px] text-right">
                                 {avgPPG != null ? `${avgPPG.toFixed(1)} PPG next ${n}` : '—'}
                               </span>
                             </div>
@@ -1031,7 +1034,7 @@ export function PlayerDetailModal({
 
             <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
               <div>
-                <div className="font-dp-mono text-[10px] tracking-[0.1em] text-dp-muted-2">POSITION IN PORTFOLIO</div>
+                <div className={`${MICRO_LABEL} text-dp-muted-2`}>POSITION IN PORTFOLIO</div>
                 <div className="flex items-baseline gap-2 mt-2.5">
                   <span className="font-dp-mono text-[26px] font-semibold text-dp-text">
                     {portfolioShare != null ? `${portfolioShare.toFixed(1)}%` : '—'}

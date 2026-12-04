@@ -8,6 +8,7 @@ import { buildUsageHistory, buildRoleCohort, classifyRole } from '../../utils/ou
 import { buildUsageGrid, ROW_MIN_VOLUME } from '../../utils/usageEfficiency'
 import { METRIC_BY_ID } from '../../utils/marketMetrics'
 import { scaleCss, scaleInk, SCALE_STOPS } from '../../utils/percentileColour'
+import { MICRO_LABEL } from './typeScale'
 
 // The pop-up's Usage-tab body: a season grid (metric rows × the player's axis seasons, plus the live season
 // when `liveUsable`) with the player's league rank at his position under each value and the cell coloured by
@@ -63,11 +64,11 @@ function GridCell({ position, metric, column, cell }) {
     >
       <div className={`font-dp-mono text-xs ${coloured ? '' : 'text-dp-text'}`}>{metric.meta.format(cell.value)}</div>
       {cell.rank != null && (
-        <div className={`font-dp-mono text-[10.5px] ${coloured ? '' : 'text-dp-muted'}`}>
+        <div className={`font-dp-mono text-xs ${coloured ? '' : 'text-dp-muted'}`}>
           {`${position}${cell.rank} of ${cell.of}`}
         </div>
       )}
-      {marker && <div className="font-dp-mono text-[10.5px] text-dp-muted">{marker}</div>}
+      {marker && <div className="font-dp-mono text-xs text-dp-muted">{marker}</div>}
     </td>
   )
 }
@@ -76,7 +77,7 @@ function Legend({ position, liveColumn, liveSeasonComplete }) {
   const perGame = METRIC_BY_ID[ROW_MIN_VOLUME.cmpPct].minVolume.perGame
   const stops = SCALE_STOPS.map((_, i) => scaleCss(i / (SCALE_STOPS.length - 1)))
   return (
-    <div data-testid="usage-legend" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-dp-muted">
+    <div data-testid="usage-legend" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dp-muted">
       <span className="flex items-center gap-1.5">
         <span>bottom</span>
         <span aria-hidden="true" className="inline-block h-2 w-20 rounded-sm" style={{ background: `linear-gradient(to right, ${stops.join(', ')})` }} />
@@ -168,10 +169,10 @@ export function UsageEfficiencySection({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <span className="shrink-0 whitespace-nowrap text-[10px] font-dp-mono tracking-[0.08em] text-dp-muted-2 border border-dp-border-raised rounded px-1.5 py-0.5">
+        <span className={`${MICRO_LABEL} shrink-0 whitespace-nowrap text-dp-muted-2 border border-dp-border-raised rounded px-1.5 py-0.5`}>
           DISPLAY ONLY
         </span>
-        <span className="flex-1 basis-[240px] min-w-0 text-[11px] text-dp-muted">
+        <span className="flex-1 basis-[240px] min-w-0 text-xs text-dp-muted">
           Never feeds projection or dynasty score. Shares are his share of his team&apos;s weekly totals in the games he played — each week credited to the team he played for where that season&apos;s game logs are loaded, otherwise to his season team.
         </span>
         {/* The chip sits at the card's right edge, so its popover opens leftwards. */}
@@ -190,7 +191,7 @@ export function UsageEfficiencySection({
             <tr>
               <th aria-label="Metric" className={LABEL_CELL} />
               {grid.columns.map(c => (
-                <th key={c.season} data-season={c.season} data-kind={c.kind} className="min-w-[84px] font-dp-mono text-[10.5px] font-normal text-dp-muted text-center whitespace-nowrap">
+                <th key={c.season} data-season={c.season} data-kind={c.kind} className="min-w-[84px] font-dp-mono text-xs font-normal text-dp-muted text-center whitespace-nowrap">
                   {c.kind === 'live' ? liveLabel : c.season}
                 </th>
               ))}
@@ -219,8 +220,8 @@ export function UsageEfficiencySection({
       </FrozenScroll>
       {showPreCliffNote && (
         <div className="mt-1">
-          <span className="font-dp-mono text-[9.5px] tracking-[0.08em] text-dp-text-5">NOT MEASURED THEN</span>
-          <span className="text-[11px] text-dp-muted ml-1.5">
+          <span className={`${MICRO_LABEL} text-dp-text-5`}>NOT MEASURED THEN</span>
+          <span className="text-xs text-dp-muted ml-1.5">
             off_snp is not tracked before 2020 — earlier seasons render as void slots.
           </span>
         </div>

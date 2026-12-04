@@ -5,6 +5,7 @@ import { DegradedBlock } from './DegradedBlock'
 import { getTeamSeasonRows } from '../../api/teamContext'
 import { resolvePlayerTeam } from '../../utils/playerTeam'
 import { computeTeamSeasonMetrics, computeLeagueStanding, ordinal, SERIES_METRICS, SERIES_METRIC_META } from '../../utils/environment'
+import { MICRO_LABEL } from './typeScale'
 
 function fmtEpa(v) {
   return v != null ? `${v >= 0 ? '+' : ''}${v.toFixed(3)}` : '—'
@@ -71,10 +72,10 @@ export function EnvironmentSection({ careerStats, teamContextByYear, playerId, e
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-[10px] font-dp-mono tracking-[0.08em] text-dp-muted-2 border border-dp-border-raised rounded px-1.5 py-0.5">
+        <span className={`${MICRO_LABEL} text-dp-muted-2 border border-dp-border-raised rounded px-1.5 py-0.5`}>
           DISPLAY ONLY
         </span>
-        <span className="text-[11px] text-dp-muted">
+        <span className="text-xs text-dp-muted">
           Never feeds projection or dynasty score — league context, regular season only, components recomputed per season.
         </span>
       </div>
@@ -82,7 +83,7 @@ export function EnvironmentSection({ careerStats, teamContextByYear, playerId, e
       {/* Shared axis label — the per-season team, since a traded player's bars span franchises
           (task file §4.3: this must be labelled, or a reader takes one series for one team's own
           trend). One line for the whole section rather than repeated per row. */}
-      <div className="flex gap-1.5 mb-4 text-[11px]">
+      <div className="flex gap-1.5 mb-4 text-xs">
         <span className="text-dp-muted-2 shrink-0">Team by season:</span>
         <span className="text-dp-text-3">
           {envAxisSeasons.map((s, i) => `${s} ${teamsPerSeason[i] ?? '—'}`).join(' · ')}
@@ -101,10 +102,10 @@ export function EnvironmentSection({ careerStats, teamContextByYear, playerId, e
             <span className="font-dp-mono text-xs text-dp-text w-[56px] text-right shrink-0">
               {row.latest ? row.meta.format(row.latest.value) : '—'}
             </span>
-            <span className="font-dp-mono text-[11px] text-dp-muted w-[56px] text-right shrink-0" title="League median (same season)">
+            <span className="font-dp-mono text-xs text-dp-muted w-[56px] text-right shrink-0" title="League median (same season)">
               {row.median != null ? row.meta.format(row.median) : '—'}
             </span>
-            <span className="font-dp-mono text-[11px] text-dp-text-3 w-[72px] text-right shrink-0">
+            <span className="font-dp-mono text-xs text-dp-text-3 w-[72px] text-right shrink-0">
               {row.rank != null && row.n != null ? `${ordinal(row.rank)} of ${row.n}` : '—'}
             </span>
           </div>
@@ -113,7 +114,7 @@ export function EnvironmentSection({ careerStats, teamContextByYear, playerId, e
 
       {splits && (
         <div>
-          <div className="text-[11px] font-semibold text-dp-text-3 mb-2">
+          <div className="text-xs font-semibold text-dp-text-3 mb-2">
             Splits — {splitsSeason} {splitsTeam}, current season only
           </div>
           <div className="flex flex-col gap-1.5 text-xs">
