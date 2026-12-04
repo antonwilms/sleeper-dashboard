@@ -210,3 +210,36 @@ plan-reviewer (light, sonnet), 2026-12-05. One flag:
 Session 1 also grepped `fpPerGMedian|stripMedian|looksPerG|Looks/G` over `src` and `docs`, standing in for the reviewer, which had no search tool. Every hit was already covered by the plan, or is Market's own Looks/G metric. Nothing else was missed.
 
 Approved by Anton 2026-12-05.
+
+## Verification
+
+Session 2 diff: `bc22a2d..b1c94f8` (commit `b1c94f8`). Session 2 reported no deviations.
+
+**implementation-reviewer** (light, sonnet), 2026-12-05, read the diff itself. No flags.
+- DC1–DC7 match the task file.
+- Every changed path is on the Files list.
+- The docs edits include `docs/nav/components.md:58`.
+- Both FP/G-median `PROVISIONAL` tags are removed; the count goes 71 → 69.
+- No copied definition is left: `STRIP_BAR`/`LEGEND` are removed.
+- Tests 1–5 assert what the task file specifies. Nothing was loosened beyond the planned deletion of the FP/G-note test.
+
+Red steps, as Session 2 reported them:
+- All five named mutations were seen failing, then reverted.
+- Test 3 failed first on its rank-18 assertion, which runs before the rank-30 one.
+
+Fix pass: none needed.
+
+Session 1 re-ran the checks at `b1c94f8`:
+- `npm test`: 3989 passed.
+- `npm run lint`: 0 problems.
+- `npm run build`: clean apart from the chunk-size warning, which is also present at the base.
+- `PROVISIONAL(` count: 69.
+
+Smoke (Session 2):
+- The RB 5th tile reads Tgt Share.
+- No tile has a note line.
+- All three tier steps appear across RBs.
+- The WR, QB and TE strips render.
+- The by-week strip is unchanged.
+
+Open item for Anton: the grey 25+ fill (`bg-dp-slate-2`) is faint on the dark track. It is a colour judgement; nothing is broken.
