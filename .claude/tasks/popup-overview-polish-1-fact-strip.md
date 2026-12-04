@@ -312,3 +312,27 @@ For rank text:
 **Leave alone.** Anything outside these three files is out of scope: `percentileColour.js`, `index.css`, every other `dp-up`/`slate-2` user, `BAND_FILL` (slice 2), and `FactStrip.jsx`/`OverviewPerformance.jsx` markup.
 
 **Done-definition.** Show each of T-F1–T-F3 red with its named mutation, then revert. Run `npm test`, `npm run lint` (0) and `npm run build`. Smoke the pop-up (RB with players in all three tiers; by-week strip and legend) from `.claude/launch.json`, then stop the server. Commit on `main`, unpushed, staging by path.
+
+### Verification — fix pass 1
+
+fix-applier commit: `7d3c067` (spec `c3fc10a`, amendment `a3173cd`).
+- Deviation: it joined a split header comment line. This is cosmetic.
+- Red steps: T-F1–T-F3 and the amended overview test 8 were each seen failing, then reverted.
+- Checks: `npm test` passed 3992, lint 0, build clean apart from the chunk-size warning already present at base.
+
+implementation-reviewer re-run (light), on `a3173cd..7d3c067`, 2026-12-05: **no flags**.
+
+Smoke (Session 1, preview at :5174, Chuba Hubbard RB, window 2026 so far):
+
+| Element | Band | Colour |
+|---|---|---|
+| Fact strip fill and rank (four tiles) | top12 | `rgb(194,245,154)` (scale-5) |
+| Tgt Share RB16 fill and rank | top24 | `rgb(95,208,106)` (scale-4) |
+| By-week bars | top12 | scale-5 |
+| By-week bars | top24 | scale-4 |
+| By-week bars | rest | `rgb(34,112,138)` (scale-2) |
+
+- The legend matches the bars.
+- No console errors. The server was stopped.
+
+Noted for slice 2, not this slice: the season chart's tier bands and `RB13/g` rank labels, and the Usage card's ranks, are still sky blue (`dp-up`).
