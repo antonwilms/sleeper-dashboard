@@ -243,3 +243,62 @@ Smoke (Session 2):
 - The by-week strip is unchanged.
 
 Open item for Anton: the grey 25+ fill (`bg-dp-slate-2`) is faint on the dark track. It is a colour judgement; nothing is broken.
+
+## Fix pass 1 (Anton 2026-12-05: tier colours onto the app's percentile scale)
+
+**Why.** Anton reviewed the slice before signing off. The 25+ fill (`bg-dp-slate-2`) is faint: 1.58:1 against the track `dp-border-row`. Worse, the sky-blue steps are a second "how good" colour language. The app already has one: the league-starter percentile scale, purple → teal → light green (`--color-dp-scale-0..5`, `utils/percentileColour.js`). It is used by `/week` (SeasonGrid, WeeklyStrip, lineup share chips), My Team, and in this same pop-up's Usage grid and Environment rows. Separately, `dp-up` sky blue means "up / good vs market" elsewhere. Decision: the tier scale takes its colours from the percentile scale.
+
+**Colour choice.** Each tier takes the scale stop nearest the middle of its percentile range for a typical ranked pool of about 70 players:
+- top12 sits around 0.83–1.0, so it takes `scale-5` (1.0);
+- top24 sits around 0.66–0.83, so it takes `scale-4` (0.8);
+- 25+ sits around 0–0.65, so it takes `scale-2` (0.4).
+
+`scale-2` is also the lowest stop that clears 3:1 against the track:
+
+| Token | Contrast vs track `#15181e` |
+|---|---|
+| `scale-1` | 1.90 |
+| `scale-2` | 3.18 |
+| `scale-4` | 9.07 |
+| `scale-5` | 14.24 |
+
+For rank text:
+- top12 uses `scale-5` (15.25:1 on `dp-card`);
+- top24 uses `scale-4` (9.72:1);
+- 25+ stays `dp-muted`, as neutral text.
+
+**Change: `src/components/dp/tierScale.js` only (plus a new test and one docs row).**
+- Replace the two value maps with:
+  ```js
+  export const TIER_BAR = { top12: 'bg-dp-scale-5', top24: 'bg-dp-scale-4', rest: 'bg-dp-scale-2' }
+  export const TIER_TEXT = { top12: 'text-dp-scale-5', top24: 'text-dp-scale-4', rest: 'text-dp-muted' }
+  ```
+- Header comment: after its first line, add "Steps of the league-starter percentile scale (`--color-dp-scale-*`, utils/percentileColour.js): each tier takes the stop nearest the middle of its percentile range; bars clear 3:1 on the track, rank text 4.5:1 on the card grounds."
+- `TIER_BANDS` and `TIER_LABEL` are unchanged.
+- `FactStrip.jsx` and `OverviewPerformance.jsx` are unchanged. They read the maps, so the fact strip, the by-week bars and the legend all follow.
+
+**Tests: new `src/components/dp/tierScale.test.js`.** Use `cssToken` and `GROUNDS` from `src/__tests__/watermarkContrast.js`, and `hexToRgb`, `relativeLuminance`, `contrastRatio` from `src/utils/percentileColour.js`.
+- **T-F1 "tiers are ordered steps of the percentile scale"**
+  - Each `TIER_BAR[b]` matches `/^bg-dp-scale-(\d)$/`.
+  - The stop indices strictly descend `top12 > top24 > rest`.
+  - The `TIER_TEXT` values for top12 and top24 are `text-dp-scale-<same index as the bar>`.
+  - Fails if a tier leaves the shared scale (e.g. back to `bg-dp-up`) or the order flips.
+  - Red: set `TIER_BAR.top24` to `'bg-dp-up/45'`.
+- **T-F2 "every tier bar clears 3:1 on the track"**
+  - For each band: `contrastRatio(L(cssToken(barToken)), L(cssToken('dp-border-row'))) >= 3`, where `barToken` is the class without `bg-`.
+  - Fails on a faint fill (the slate-2 defect Anton saw).
+  - Red: set `TIER_BAR.rest` to `'bg-dp-scale-1'` (1.90).
+- **T-F3 "rank text clears 4.5:1 on every card ground"**
+  - For each band, the `TIER_TEXT` token (class without `text-`) is at least 4.5:1 against each of `GROUNDS`.
+  - Fails on unreadable rank text.
+  - Red: set `TIER_TEXT.top24` to `'text-dp-scale-2'` (3.40 on `dp-card`).
+
+`FactStrip.test.jsx` stays unedited: it imports the maps, so it must stay green unchanged.
+
+**Docs.**
+- `docs/nav/components.md`, `dp/tierScale.js` row: after "tier colour scale", add "— steps of the league-starter percentile scale (`--color-dp-scale-*`)".
+- `docs/ui.md:319`'s by-week sentence is unchanged: it names the bands, not the colours.
+
+**Leave alone.** Anything outside these three files is out of scope: `percentileColour.js`, `index.css`, every other `dp-up`/`slate-2` user, `BAND_FILL` (slice 2), and `FactStrip.jsx`/`OverviewPerformance.jsx` markup.
+
+**Done-definition.** Show each of T-F1–T-F3 red with its named mutation, then revert. Run `npm test`, `npm run lint` (0) and `npm run build`. Smoke the pop-up (RB with players in all three tiers; by-week strip and legend) from `.claude/launch.json`, then stop the server. Commit on `main`, unpushed, staging by path.
