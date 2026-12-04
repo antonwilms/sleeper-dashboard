@@ -7,6 +7,7 @@ import { render, screen, cleanup, within, fireEvent } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { ProfileDataContext } from '../../context/ProfileDataContext'
 import { PlayerDetailModal } from './PlayerDetailModal'
+import { TIER_BAR } from './tierScale'
 
 expect.extend(jestDomMatchers)
 afterEach(() => { cleanup(); localStorage.removeItem('market-window') })
@@ -126,7 +127,7 @@ describe('Performance (7, 8)', () => {
       expect(col.textContent.replace(new RegExp(`${week}$`), '')).not.toMatch(/\d/)
     }
     expect(screen.getByTestId('perf-week-1')).toHaveAttribute('data-band', 'top12')
-    expect(screen.getByTestId('perf-week-1-bar')).toHaveClass('bg-dp-up')
+    expect(screen.getByTestId('perf-week-1-bar')).toHaveClass(TIER_BAR.top12)
   })
 })
 
