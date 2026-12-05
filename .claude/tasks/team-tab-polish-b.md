@@ -171,3 +171,24 @@ Round 1 (plan-reviewer, light, 2026-12-05) — 1 flag:
 - Reviewer could not grep the whole test tree. Session 1 grepped `src/**/*.test.*` for `dc-offchart`, `dc-rank-`, `dc-meta-`, `Injured:`, `% snaps`, `` pts` `` and `dc-owner-`: hits outside `DepthChart.test.jsx` / `PlayerDetailModal.depth.test.jsx` are two Portfolio tests matching an unrelated `pts` string; every in-scope pin is in U1–U6.
 
 Approved by Anton 2026-12-05.
+
+## Amendment 1 (Session 1, 2026-12-05): live-fit corrections
+
+Session 2 measured the as-specified geometry on `/teams/KC?view=depth`. Four parts did not fit:
+- The rank/points line overflows the name column: about 54–94px is available and "WR54 79.8 pts" needs about 127px.
+- The D5 middle columns resolve to 135px, so `dc-slot-TE` overlaps `dc-slot-RT`. D5 itself requires no overlap; this is a Session 1 sizing error.
+- The SNAPS and DYN columns touch.
+- The D8 `w-32` usage value wraps.
+
+Approved replacements, supersede the matching text in D2/D3/D4/D5/D8:
+1. **Starter, backup and injured tiles:** the rank chip + points line moves out of the name column to its own full-width row directly under the headshot/name row, `flex flex-wrap items-baseline gap-x-2`. The test ids and text are unchanged.
+2. **`.dc-formation` wide layout:** the two middle columns become `minmax(188px, max-content)`. 188 = (384 OL block − 8 gap) / 2. Areas, gaps and `align-items` are unchanged.
+3. **`dc-meta-<id>` stats row:** `flex justify-between gap-2` replaces `grid grid-cols-N`. QB still renders no Snaps column.
+4. **Usage value span (D8):** `min-w-32 whitespace-nowrap` replaces `w-32`.
+
+Tests: if any test pins a superseded class string, change it to assert the behaviour instead (column count, presence or absence of `dc-snaps-`, text). Do not delete the assertion. Re-run the 1180/1440 measurements with all four applied, including the injured row, and report:
+- `dc-formation` w×h
+- whether any slots overlap (must be none)
+- whether there is page scroll at 1180 and at 375
+
+Session 2 trialled all four as temporary DOM edits before this amendment: no overlap, no spill, 9.8px minimum stats gap, no page scroll.
