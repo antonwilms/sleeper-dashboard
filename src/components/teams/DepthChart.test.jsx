@@ -4,6 +4,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { DepthChart } from './DepthChart'
+import { buildOffChartSkill } from '../../utils/depthChart'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
@@ -50,6 +51,13 @@ function setup(props = {}) {
   return { onOpenPlayerDetail, onNeedOline }
 }
 
+const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+// Opens the depth title's popover and returns its text.
+const openDepthTitle = () => {
+  fireEvent.click(within(screen.getByTestId('dc-depth-title')).getByRole('button'))
+  return screen.getByRole('dialog').textContent
+}
+
 describe('DepthChart', () => {
   it('14: order-1 LDE is the starter line, order-2 the backup', () => {
     setup()
@@ -88,19 +96,30 @@ describe('DepthChart', () => {
     expect(screen.getByTestId('dc-other-WR').textContent).toContain('Kick Returner')
     expect(screen.queryByTestId('dc-player-kr')).toBeNull()
   })
-  it('19: caption and oline states, each OL status inside the formation', () => {
+  it('19: title popover and oline states, each OL status inside the formation', () => {
     const status = (text) => within(screen.getByTestId('dc-formation')).getByText(text)
-    const caption = () => screen.getByTestId('depth-caption').textContent
+    const noCaption = () => {
+      expect(screen.queryByTestId('depth-caption')).toBeNull()
+      expect(screen.queryByText(/^Sleeper depth order/)).toBeNull()
+    }
     const { onNeedOline } = setup()
     expect(onNeedOline).toHaveBeenCalled()
-    expect(caption()).toBe('Sleeper depth order · OL via nflverse, as of 2026-11-07')
+    noCaption()
+    let dialog = openDepthTitle()
+    expect(dialog).toContain('Sleeper depth order · OL via nflverse, as of 2026-11-07')
+    expect(dialog).not.toContain(' · 2025')
     cleanup()
     setup({ careerStats })
-    expect(caption()).toBe('Sleeper depth order · OL via nflverse, as of 2026-11-07 · 2025')
+    noCaption()
+    dialog = openDepthTitle()
+    expect(dialog).toContain('Depth chart · 2025')
+    expect(dialog).toContain('Sleeper depth order · OL via nflverse, as of 2026-11-07')
     cleanup()
     setup({ oline: null })
     expect(status('Loading offensive line…')).toBeInTheDocument()
-    expect(caption()).toBe('Sleeper depth order')
+    dialog = openDepthTitle()
+    expect(dialog).toContain('Sleeper depth order')
+    expect(dialog).not.toContain('OL via')
     for (const slot of ['LWR', 'QB', 'RB', 'TE']) expect(screen.getByTestId(`dc-slot-${slot}`)).toBeInTheDocument()
     expect(screen.getByTestId('dc-player-wr')).toBeInTheDocument()
     cleanup()
@@ -112,7 +131,9 @@ describe('DepthChart', () => {
     expect(status('NO BASELINE')).toBeInTheDocument()
     expect(status('No offensive-line depth chart for KC.')).toBeInTheDocument()
     expect(screen.queryByTestId('dc-slot-LT')).toBeNull()
-    expect(caption()).toBe('Sleeper depth order')
+    dialog = openDepthTitle()
+    expect(dialog).toContain('Sleeper depth order')
+    expect(dialog).not.toContain('OL via')
   })
 
   it('line rank sits on the OL area in every oline state; an under-floor team gets no rank', () => {
@@ -126,12 +147,13 @@ describe('DepthChart', () => {
     const line = () => within(screen.getByTestId('dc-formation')).getByTestId('dc-ol-rank')
 
     setup({ careerStats: withTeams })
-    expect(screen.getByTestId('dc-ol-rank-pass').textContent).toBe('2nd of 3')
+    expect(screen.getByTestId('dc-ol-rank-pass').textContent).toBe('2nd')
+    expect(screen.getByTestId('dc-ol-rank-pass').textContent).not.toContain('of')
+    expect(screen.getByTestId('dc-ol-rank-pass')).toHaveAttribute('title', '2nd of 3')
     expect(line().textContent).toContain('5.0% sacked')
     expect(screen.getByTestId('dc-ol-rank-run').textContent).toBe('—')
     expect(line().textContent).toContain('under 75 carries')
     expect(screen.getByTestId('dc-ol-rank-run').parentElement.textContent).not.toMatch(/\d(st|nd|rd|th)\b/)
-    expect(screen.getByTestId('depth-caption').textContent).toBe('Sleeper depth order · OL via nflverse, as of 2026-11-07 · 2025')
     cleanup()
     setup({ careerStats: withTeams, oline: null })
     expect(line()).toBeInTheDocument()
@@ -204,14 +226,14 @@ describe('DepthChart', () => {
   it('T12: the unit switch shows one view at a time; defenders stay plain text', () => {
     setup({ careerStats })
     expect(screen.getByTestId('dc-formation')).toBeInTheDocument()
-    expect(screen.getByTestId('dc-usage')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-usage-block')).toBeInTheDocument()
     expect(screen.queryByTestId('dc-slot-LDE')).toBeNull()
     expect(screen.queryByTestId('dc-slot-K')).toBeNull()
     fireEvent.click(screen.getByTestId('dc-unit-defense'))
     expect(screen.getByTestId('dc-slot-LDE')).toBeInTheDocument()
     expect(screen.getByTestId('dc-generic-DL')).toBeInTheDocument()
     expect(screen.queryByTestId('dc-formation')).toBeNull()
-    expect(screen.queryByTestId('dc-usage')).toBeNull()
+    expect(screen.getByTestId('dc-usage-block')).toBeInTheDocument()
     // defender: no button, no chip
     expect(screen.queryByTestId('dc-player-de1')).toBeNull()
     expect(screen.queryByTestId('dc-injury-de1')).toBeNull()
@@ -219,6 +241,7 @@ describe('DepthChart', () => {
     fireEvent.click(screen.getByTestId('dc-unit-special'))
     expect(screen.getByTestId('dc-slot-K')).toBeInTheDocument()
     expect(screen.queryByTestId('dc-slot-LDE')).toBeNull()
+    expect(screen.getByTestId('dc-usage-block')).toBeInTheDocument()
   })
 
   it('T14: a team with no depth data renders one degraded block and no switch', () => {
@@ -226,6 +249,25 @@ describe('DepthChart', () => {
     expect(screen.getByText('NO BASELINE')).toBeInTheDocument()
     expect(screen.getByText('No depth chart for BUF.')).toBeInTheDocument()
     expect(document.querySelector('[data-testid^="dc-unit-"]')).toBeNull()
+    expect(screen.queryByTestId('dc-usage-block')).toBeNull()
+    expect(screen.getByTestId('dc-depth-title').textContent).toBe('Depth chart')
+  })
+
+  it('N4: the usage block sits above the formation, outside the depth block', () => {
+    setup({ careerStats })
+    const usage = screen.getByTestId('dc-usage-block')
+    expect(follows(usage, screen.getByTestId('dc-unit-offense'))).toBe(true)
+    expect(follows(usage, screen.getByTestId('dc-formation'))).toBe(true)
+    expect(screen.getByTestId('dc-depth-block').contains(usage)).toBe(false)
+  })
+
+  it('N6: no caption text is left visible beside the title popovers', () => {
+    setup({ careerStats })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const depth = screen.getByTestId('dc-depth-block').textContent
+    expect(depth).not.toContain('Sleeper depth order')
+    expect(depth).not.toContain('· 2025')
+    expect(screen.getByTestId('dc-usage-block').textContent).not.toContain('· 2025')
   })
 })
 
@@ -239,7 +281,10 @@ describe('DepthChart — off the depth chart, and the K card', () => {
   it('13: names the slot-less skill player under the formation, and the name opens him', () => {
     const { onOpenPlayerDetail } = setup({ playersMap: withHurt })
     const line = screen.getByTestId('dc-offchart')
-    expect(line.textContent).toContain('Not on the depth chart: Hurt Receiver WR')
+    expect(line.textContent).toContain('Injured: Hurt Receiver WR')
+    expect(line.textContent).not.toContain('Not on the depth chart')
+    const listed = [...line.querySelectorAll('button[data-testid^="dc-offchart-"]')].map(b => b.dataset.testid.replace('dc-offchart-', ''))
+    expect(listed).toEqual(buildOffChartSkill({ playersMap: withHurt, abbr: 'KC' }).map(e => e.id))
     expect(screen.getByTestId('dc-offchart-injury-hurt')).toBeInTheDocument()
     expect(line.textContent).not.toContain('Mapped Tackle')
     expect(line.textContent).not.toContain('Healthy Receiver')

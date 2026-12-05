@@ -227,9 +227,10 @@ describe('Environment (11)', () => {
     for (const { id, text, title } of cells) {
       const label = { proe: 'PROE', pace: 'Pace', successRate: 'Success rate', rzTdRate: 'Red-zone TD rate' }[id]
       const row = team.getByText(label).closest('button').parentElement.parentElement
-      const [value, , standing] = [...row.children].slice(-3).map(c => c.textContent)
-      expect(text.split(' #')[0], id).toBe(value)
-      expect(title, id).toBe(standing)
+      const [valueCell, , standingCell] = [...row.children].slice(-3)
+      expect(text.split(' #')[0], id).toBe(valueCell.textContent)
+      expect(title, id).toBe(standingCell.getAttribute('title'))
+      expect(title, id).toBe(`${standingCell.textContent} of 4`)
     }
   })
 

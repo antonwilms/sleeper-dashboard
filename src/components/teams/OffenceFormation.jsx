@@ -148,7 +148,7 @@ function OlBlock({ slot, entry, onOpen }) {
   )
 }
 
-// One half of the team line rank: label (popover), then `<ordinal> of <N>` and the value, or `—` with why.
+// One half of the team line rank: label (popover), then `<ordinal>` (`of <N>` on hover) and the value, or `—` with why.
 function LineRankItem({ testId, glossaryId, entry, of, detail, floorText }) {
   const { label, short, definition } = GLOSSARY[glossaryId]
   return (
@@ -156,7 +156,7 @@ function LineRankItem({ testId, glossaryId, entry, of, detail, floorText }) {
       <DefinitionPopover term={label} gloss={definition} strategy="fixed">{short}</DefinitionPopover>{' '}
       {entry.reason == null ? (
         <>
-          <span data-testid={testId} className={`font-dp-mono ${RANK_TEXT} text-dp-text`}>{ordinal(entry.rank)} of {of}</span>
+          <span data-testid={testId} title={`${ordinal(entry.rank)} of ${of}`} className={`font-dp-mono ${RANK_TEXT} text-dp-text`}>{ordinal(entry.rank)}</span>
           {` · ${detail(entry.value)}`}
         </>
       ) : (

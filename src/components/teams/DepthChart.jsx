@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { DegradedBlock } from '../dp/DegradedBlock'
+import { DefinitionPopover } from '../dp/DefinitionPopover'
 import { OffenceFormation } from './OffenceFormation'
 import { UsageSplit } from './UsageSplit'
 import {
@@ -12,15 +13,19 @@ import { injuryShort } from '../../utils/injuryStatus'
 import { buildLineRanks, lineRankFor } from '../../utils/olineRank'
 import { MICRO_CHIP, MICRO_LABEL } from '../dp/typeScale'
 
-// Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's Team tab. The
-// offence view is the formation (teams/OffenceFormation.jsx) plus the usage split; defence and special
-// teams keep fixed-width slot cards. Sleeper's slot code is the slot; OL comes from nflverse/oline
+// Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's Team tab. Two
+// titled blocks: the usage list (teams/UsageSplit.jsx, shown under every unit) above the depth chart.
+// `blockClassName` styles each block (the pop-up passes its card class). The window and the sources
+// sit in the titles' popovers, not in a caption. The offence view is the formation
+// (teams/OffenceFormation.jsx); defence and special teams keep fixed-width slot cards.
+// Sleeper's slot code is the slot; OL comes from nflverse/oline
 // (CR-35). On the cards the fantasy layer (owner, "Your team", injury chip, click → pop-up) is keyed
 // on the SLOT code, never on position. Under the formation, skill players with no depth slot are
 // listed by name. View-only: nothing here feeds projection/scoring.
 
 const CARD = 'w-[150px] bg-dp-card border border-dp-border rounded-[10px] p-[10px]'
 const ROW = 'flex flex-wrap justify-center gap-[10px]'
+const TITLE = 'text-[13px] font-semibold text-dp-text mb-3.5'
 
 function Backups({ entries }) {
   if (entries.length <= 1) return null
@@ -98,7 +103,7 @@ const FORMATION_FANTASY_SLOTS = ['QB', 'RB', 'LWR', 'SWR', 'RWR', 'TE']
 export function DepthChart({
   abbr, playersMap, rosterTeams, myTeamName = null, oline = null, onNeedOline, onOpenPlayerDetail, liveSeason = null,
   subjectId = null, careerStats = null, currentSeasonTotals = null, liveUsable = false, liveWeeklyRows = null,
-  scoringSettings = null, gameLogsByYear = null, playerRows = null,
+  scoringSettings = null, gameLogsByYear = null, playerRows = null, blockClassName = '',
 }) {
   useEffect(() => { onNeedOline?.() }, [onNeedOline])
   const [unit, setUnit] = useState('offense')
@@ -135,13 +140,20 @@ export function DepthChart({
 
   const empty = [chart.slots, chart.generic, chart.other].every(group => Object.values(group).every(l => l.length === 0))
     && chart.unplaced.length === 0
+  const source = 'Sleeper depth order' + (olState ? ` · OL via nflverse, as of ${olState.date}` : '')
+  const title = (
+    <div data-testid="dc-depth-title" className={TITLE}>
+      <DefinitionPopover term="Depth chart" scope={window?.label} gloss={source} strategy="fixed">Depth chart</DefinitionPopover>
+    </div>
+  )
   if (empty) {
-    return <DegradedBlock kind="no-baseline">No depth chart for {abbr}.</DegradedBlock>
+    return (
+      <section data-testid="dc-depth-block" className={blockClassName}>
+        {title}
+        <DegradedBlock kind="no-baseline">No depth chart for {abbr}.</DegradedBlock>
+      </section>
+    )
   }
-
-  const caption = 'Sleeper depth order'
-    + (olState ? ` · OL via nflverse, as of ${olState.date}` : '')
-    + (window ? ` · ${window.label}` : '')
 
   const slotCard = (code) => (
     <SlotCard
@@ -194,58 +206,71 @@ export function DepthChart({
   const stOther = otherCard('ST')
 
   return (
-    <div className="flex flex-col gap-3">
-      <p data-testid="depth-caption" className="text-xs text-dp-muted">{caption}</p>
-
-      <div className="flex flex-wrap gap-1">
-        {UNIT_VIEWS.map(v => (
-          <button
-            key={v.id}
-            type="button"
-            data-testid={`dc-unit-${v.id}`}
-            aria-pressed={unit === v.id}
-            onClick={() => setUnit(v.id)}
-            className={`text-xs px-2.5 py-1 rounded-md border ${
-              unit === v.id ? 'bg-dp-up-bg border-dp-up-border text-dp-up-text' : 'border-dp-border text-dp-muted'
-            }`}
-          >{v.label}</button>
-        ))}
-      </div>
-
-      {unit === 'offense' && (
-        <>
-          <OffenceFormation
-            chart={chart}
-            ol={olStatus ? null : ol}
-            olStatus={olStatus}
-            lineRank={lineRankFor(lineRanks, abbr)}
-            facts={facts}
-            owners={owners}
-            ownersKnown={rosterTeams != null}
-            myTeamName={myTeamName}
+    <div className="flex flex-col gap-6">
+      {window && (
+        <section data-testid="dc-usage-block" className={blockClassName}>
+          <UsageSplit
+            windowStats={windowStats}
+            playersMap={playersMap}
+            abbr={abbr}
+            window={window}
             subjectId={subjectId}
             onOpen={onOpenPlayerDetail}
           />
-          {offChart.length > 0 && <OffChartLine entries={offChart} onOpen={onOpenPlayerDetail} />}
-          {(offenceOther.length > 0 || olOther.length > 0) && <div className={ROW}>{offenceOther}{olOther}</div>}
-          {window && (
-            <UsageSplit windowStats={windowStats} playersMap={playersMap} abbr={abbr} window={window} subjectId={subjectId} />
+        </section>
+      )}
+
+      <section data-testid="dc-depth-block" className={blockClassName}>
+        {title}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-1">
+            {UNIT_VIEWS.map(v => (
+              <button
+                key={v.id}
+                type="button"
+                data-testid={`dc-unit-${v.id}`}
+                aria-pressed={unit === v.id}
+                onClick={() => setUnit(v.id)}
+                className={`text-xs px-2.5 py-1 rounded-md border ${
+                  unit === v.id ? 'bg-dp-up-bg border-dp-up-border text-dp-up-text' : 'border-dp-border text-dp-muted'
+                }`}
+              >{v.label}</button>
+            ))}
+          </div>
+
+          {unit === 'offense' && (
+            <>
+              <OffenceFormation
+                chart={chart}
+                ol={olStatus ? null : ol}
+                olStatus={olStatus}
+                lineRank={lineRankFor(lineRanks, abbr)}
+                facts={facts}
+                owners={owners}
+                ownersKnown={rosterTeams != null}
+                myTeamName={myTeamName}
+                subjectId={subjectId}
+                onOpen={onOpenPlayerDetail}
+              />
+              {offChart.length > 0 && <OffChartLine entries={offChart} onOpen={onOpenPlayerDetail} />}
+              {(offenceOther.length > 0 || olOther.length > 0) && <div className={ROW}>{offenceOther}{olOther}</div>}
+            </>
           )}
-        </>
-      )}
 
-      {unit === 'defense' && defenceRows}
+          {unit === 'defense' && defenceRows}
 
-      {unit === 'special' && (
-        <div className={ROW}>
-          {['K', 'P', 'LS'].map(slotCard)}
-          {stOther}
+          {unit === 'special' && (
+            <div className={ROW}>
+              {['K', 'P', 'LS'].map(slotCard)}
+              {stOther}
+            </div>
+          )}
+
+          {chart.unplaced.length > 0 && (
+            <div className={ROW}>{plainCard('dc-unplaced', 'Unplaced', chart.unplaced)}</div>
+          )}
         </div>
-      )}
-
-      {chart.unplaced.length > 0 && (
-        <div className={ROW}>{plainCard('dc-unplaced', 'Unplaced', chart.unplaced)}</div>
-      )}
+      </section>
     </div>
   )
 }
@@ -253,7 +278,7 @@ export function DepthChart({
 function OffChartLine({ entries, onOpen }) {
   return (
     <p data-testid="dc-offchart" className="text-xs text-dp-muted">
-      Not on the depth chart:{' '}
+      Injured:{' '}
       {entries.map((e, i) => {
         const short = injuryShort(e.injuryStatus)
         return (

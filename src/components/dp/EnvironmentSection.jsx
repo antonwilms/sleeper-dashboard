@@ -5,7 +5,6 @@ import { DegradedBlock } from './DegradedBlock'
 import { getTeamSeasonRows } from '../../api/teamContext'
 import { resolvePlayerTeam } from '../../utils/playerTeam'
 import { computeTeamSeasonMetrics, computeLeagueStanding, ordinal, SERIES_METRICS, SERIES_METRIC_META } from '../../utils/environment'
-import { MICRO_LABEL } from './typeScale'
 
 function fmtEpa(v) {
   return v != null ? `${v >= 0 ? '+' : ''}${v.toFixed(3)}` : '—'
@@ -17,6 +16,9 @@ function fmtEpa(v) {
 // (careerHistory.slice(-5), the player's last five seasons WITH DATA): for an older player those
 // sets are disjoint and every bar would be void (task file §4.3). Reuses 4b's alignment
 // MECHANICS (project onto a shared axis, null for gaps), not its axis.
+// The per-season "Team by season" line was removed: envAxisSeasons is the league window, so it showed
+// pre-career seasons as `—`. Do not reuse envAxisSeasons for a per-season team display — it is not the
+// player's seasons.
 export function EnvironmentSection({ careerStats, teamContextByYear, playerId, envAxisSeasons }) {
   const teamsPerSeason = useMemo(
     () => envAxisSeasons.map(season => resolvePlayerTeam({ careerStats }, playerId, season)),
@@ -71,25 +73,6 @@ export function EnvironmentSection({ careerStats, teamContextByYear, playerId, e
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-3">
-        <span className={`${MICRO_LABEL} text-dp-muted-2 border border-dp-border-raised rounded px-1.5 py-0.5`}>
-          DISPLAY ONLY
-        </span>
-        <span className="text-xs text-dp-muted">
-          Never feeds projection or dynasty score — league context, regular season only, components recomputed per season.
-        </span>
-      </div>
-
-      {/* Shared axis label — the per-season team, since a traded player's bars span franchises
-          (task file §4.3: this must be labelled, or a reader takes one series for one team's own
-          trend). One line for the whole section rather than repeated per row. */}
-      <div className="flex gap-1.5 mb-4 text-xs">
-        <span className="text-dp-muted-2 shrink-0">Team by season:</span>
-        <span className="text-dp-text-3">
-          {envAxisSeasons.map((s, i) => `${s} ${teamsPerSeason[i] ?? '—'}`).join(' · ')}
-        </span>
-      </div>
-
       <div className="flex flex-col gap-4 mb-6">
         {rows.map(row => (
           <div key={row.id} className="flex items-center gap-3">
@@ -105,8 +88,11 @@ export function EnvironmentSection({ careerStats, teamContextByYear, playerId, e
             <span className="font-dp-mono text-xs text-dp-muted w-[56px] text-right shrink-0" title="League median (same season)">
               {row.median != null ? row.meta.format(row.median) : '—'}
             </span>
-            <span className="font-dp-mono text-xs text-dp-text-3 w-[72px] text-right shrink-0">
-              {row.rank != null && row.n != null ? `${ordinal(row.rank)} of ${row.n}` : '—'}
+            <span
+              className="font-dp-mono text-xs text-dp-text-3 w-[72px] text-right shrink-0"
+              title={row.rank != null && row.n != null ? `${ordinal(row.rank)} of ${row.n}` : undefined}
+            >
+              {row.rank != null && row.n != null ? ordinal(row.rank) : '—'}
             </span>
           </div>
         ))}

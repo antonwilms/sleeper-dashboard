@@ -838,30 +838,35 @@ export function PlayerDetailModal({
       {tab === 'team' && (
         <div role="tabpanel" data-testid="body-panel-team" className="md:flex-1 md:min-h-0 md:overflow-y-auto pt-5">
           <div className="px-7 pb-6">
-            <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-              <DepthSection
-                playerId={playerId}
-                team={player.team}
-                playersMap={playersMap}
-                rosterTeams={rosterTeams}
-                myTeamName={myTeamName}
-                playerRows={playerRows}
-                careerStats={careerStats}
-                currentSeasonTotals={currentSeasonTotals}
-                liveUsable={liveUsable}
-                liveWeeklyRows={liveWeeklyRows}
-                scoringSettings={scoringSettings}
-                gameLogsByYear={gameLogsByYear}
-                oline={oline}
-                onNeedOline={onNeedOline}
-                onOpenPlayerDetail={onOpenPlayerDetail}
-                liveSeason={nflState?.season ? parseInt(nflState.season, 10) : null}
-              />
-            </div>
+            <DepthSection
+              playerId={playerId}
+              team={player.team}
+              playersMap={playersMap}
+              rosterTeams={rosterTeams}
+              myTeamName={myTeamName}
+              playerRows={playerRows}
+              careerStats={careerStats}
+              currentSeasonTotals={currentSeasonTotals}
+              liveUsable={liveUsable}
+              liveWeeklyRows={liveWeeklyRows}
+              scoringSettings={scoringSettings}
+              gameLogsByYear={gameLogsByYear}
+              oline={oline}
+              onNeedOline={onNeedOline}
+              onOpenPlayerDetail={onOpenPlayerDetail}
+              liveSeason={nflState?.season ? parseInt(nflState.season, 10) : null}
+            />
           </div>
           <div className="px-7 pb-6">
             <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-              <div className="text-[13px] font-semibold text-dp-text mb-3.5">Environment</div>
+              <div data-testid="env-title" className="text-[13px] font-semibold text-dp-text mb-3.5">
+                <DefinitionPopover
+                  term="Environment"
+                  scope="Display only"
+                  gloss="Never feeds projection or dynasty score — league context, regular season only, components recomputed per season."
+                  strategy="fixed"
+                >Environment</DefinitionPopover>
+              </div>
               <EnvironmentSection
                 careerStats={careerStats}
                 teamContextByYear={teamContextByYear}

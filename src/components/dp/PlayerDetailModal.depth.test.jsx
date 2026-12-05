@@ -55,6 +55,7 @@ const context = {
 }
 
 const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
+const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 // Opens the Team tab, where the depth chart card is.
 const renderModal = (playerId) => {
   const utils = render(
@@ -100,6 +101,16 @@ describe('PlayerDetailModal — depth chart (Team tab)', () => {
     expect(within(panel).getByTestId('dc-formation')).toBeInTheDocument()
     expect(text.indexOf('Depth chart')).toBeGreaterThan(-1)
     expect(text.indexOf('Depth chart')).toBeLessThan(text.indexOf('Environment'))
+    expect(follows(within(panel).getByTestId('dc-usage-block'), within(panel).getByTestId('dc-depth-block'))).toBe(true)
+    expect(follows(within(panel).getByTestId('dc-depth-block'), within(panel).getByTestId('env-title'))).toBe(true)
+    expect(screen.queryByTestId('depth-caption')).toBeNull()
+  })
+
+  it('N5: the usage block stays when the pop-up switches to Defense', () => {
+    renderModal('wr1')
+    fireEvent.click(screen.getByTestId('dc-unit-defense'))
+    const usage = screen.getByTestId('dc-usage-block')
+    expect(follows(usage, screen.getByTestId('dc-depth-block'))).toBe(true)
   })
 
   it('18: the games-played grid carries no depth list', () => {

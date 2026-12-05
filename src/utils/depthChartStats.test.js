@@ -55,17 +55,37 @@ describe('depthChartStats', () => {
     metric: 'tgtShare',
   })
 
-  it('4: small shares are grouped, Others is the residual, at most five are named', () => {
+  it('4: small shares are grouped, Others is the residual, players from 2% are named', () => {
     const small = splitOf({ a: 0.4, b: 0.2, c: 0.1, d: 0.03 })
-    expect(small.named.map(p => p.id)).toEqual(['a', 'b', 'c'])
-    expect(small.others).toBeCloseTo(0.3)
+    expect(small.named.map(p => p.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(small.others).toBeCloseTo(0.27)
     expect(small.scale).toBe(1)
     const many = splitOf({ a: 0.3, b: 0.2, c: 0.15, d: 0.12, e: 0.1, f: 0.06 })
-    expect(many.named.map(p => p.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
-    expect(many.others).toBeCloseTo(0.13)
+    expect(many.named.map(p => p.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+    expect(many.others).toBeCloseTo(0.07)
     const over = splitOf({ a: 0.7, b: 0.6 })
     expect(over.others).toBe(0)
     expect(over.scale).toBeCloseTo(1.3)
+  })
+
+  it('N1: a deep room names eight players from 2% up', () => {
+    const nine = splitOf({ a: 0.3, b: 0.15, c: 0.12, d: 0.1, e: 0.08, f: 0.06, g: 0.04, h: 0.02, i: 0.019 })
+    expect(nine.named.map(p => p.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])
+    expect(nine.named).toHaveLength(8)
+    expect(nine.others).toBeCloseTo(1 - nine.named.reduce((t, p) => t + p.share, 0))
+    const ten = splitOf(Object.fromEntries('abcdefghij'.split('').map(id => [id, 0.05])))
+    expect(ten.named).toHaveLength(8)
+  })
+
+  it('N2: each metric carries its own window count; a null total and fantasy points carry none', () => {
+    const usage = { tgtShare: 0.2, carryShare: 0.2, rzTgtShare: 0.2, fpShare: 0.2 }
+    const windowStats = new Map([['a', { usage, totals: { rec_tgt: 74, rush_att: 12, rec_rz_tgt: null }, fp: 140 }]])
+    const playersMap = { a: { position: 'WR', team: 'DAL', last_name: 'a' } }
+    const count = (metric) => buildUsageSplit({ windowStats, playersMap, abbr: 'DAL', metric }).named[0].count
+    expect(count('tgtShare')).toBe(74)
+    expect(count('carryShare')).toBe(12)
+    expect(count('rzTgtShare')).toBeNull()
+    expect(count('fpShare')).toBeNull()
   })
 
   const facts = (id, extra = {}) => buildStarterFacts({

@@ -142,15 +142,12 @@ function renderModal(playerId, contextOverrides = {}) {
 }
 
 describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
-  it('a traded player\'s bars span teams, and the per-season team is rendered', () => {
+  it('the per-season team line is gone', () => {
     renderModal('wrTrd')
-    const env = within(screen.getByTestId('body-panel-team'))
-    const caption = env.getByText('Team by season:').parentElement.textContent
-    expect(caption).toContain('2021 NYJ')
-    expect(caption).toContain('2022 NYJ')
-    expect(caption).toContain('2023 DEN')
-    expect(caption).toContain('2024 DEN')
-    expect(caption).toContain('2025 DEN')
+    const panel = screen.getByTestId('body-panel-team')
+    expect(within(panel).queryByText('Team by season:')).toBeNull()
+    expect(panel.textContent).not.toContain('2021 NYJ')
+    expect(panel.textContent).not.toContain('2023 DEN')
   })
 
   it('pace ranks a fast team correctly — lower seconds ranks better, not worse', () => {
@@ -159,7 +156,7 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
     // Walk up to the row (label -> popover trigger button -> popover wrapper span -> row flex container).
     const paceRow = paceLabel.closest('button').parentElement.parentElement
     // DEN is fastest (lowest seconds/gap) among 3 teams in 2025 → must rank 1st, not 3rd (worst).
-    expect(within(paceRow).getByText('1st of 3')).toBeInTheDocument()
+    expect(within(paceRow).getByText('1st')).toHaveAttribute('title', '1st of 3')
   })
 
   it('success rate ranks the SAME team worst, proving pace\'s rank direction is computed independently, not a coincidence', () => {
@@ -167,13 +164,18 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
     const successLabel = within(screen.getByTestId('body-panel-team')).getByText('Success rate')
     const successRow = successLabel.closest('button').parentElement.parentElement
     // DEN has the lowest successes/successPlays among the 3 teams → 3rd of 3, the opposite of its pace rank.
-    expect(within(successRow).getByText('3rd of 3')).toBeInTheDocument()
+    expect(within(successRow).getByText('3rd')).toHaveAttribute('title', '3rd of 3')
   })
 
-  it('the DISPLAY ONLY badge is present', () => {
+  it('display-only wording lives in the title popover', () => {
     renderModal('wrTrd')
     const env = within(screen.getByTestId('body-panel-team'))
-    expect(env.getByText('DISPLAY ONLY')).toBeInTheDocument()
+    expect(env.queryByText('DISPLAY ONLY')).toBeNull()
+    expect(env.queryByText(/Never feeds projection/)).toBeNull()
+    fireEvent.click(within(screen.getByTestId('env-title')).getByRole('button'))
+    const dialog = screen.getByRole('dialog').textContent
+    expect(dialog).toContain('Environment · Display only')
+    expect(dialog).toContain('Never feeds projection or dynasty score')
   })
 
   it('def EPA allowed shows a direction note for a negative value (good defense, bad for player volume)', () => {

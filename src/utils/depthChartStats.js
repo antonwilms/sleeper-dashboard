@@ -54,24 +54,32 @@ export function buildStarterFacts({ ids, lines, windowStats, playersMap, playerR
   return out
 }
 
+// `count` is the window total shown beside the share (a WINDOW_TOTAL_KEYS key), `unit` its suffix.
+// Fantasy points has none: windowStats.fp reads 0 for a row with no finite fantasyPoints.
 export const USAGE_SPLIT_METRICS = [
-  { id: 'tgtShare', label: 'Targets' }, { id: 'carryShare', label: 'Carries' },
-  { id: 'rzTgtShare', label: 'RZ targets' }, { id: 'fpShare', label: 'Fantasy points' },
+  { id: 'tgtShare', label: 'Targets', count: 'rec_tgt', unit: 'tgt' },
+  { id: 'carryShare', label: 'Carries', count: 'rush_att', unit: 'car' },
+  { id: 'rzTgtShare', label: 'RZ targets', count: 'rec_rz_tgt', unit: 'RZ tgt' },
+  { id: 'fpShare', label: 'Fantasy points', count: null, unit: null },
 ]
-export const USAGE_SPLIT_MIN_SHARE = 0.05
-export const USAGE_SPLIT_MAX_NAMED = 5
+export const USAGE_SPLIT_MIN_SHARE = 0.02 // Anton-approved default 2026-12-05 (deep league).
+export const USAGE_SPLIT_MAX_NAMED = 8 // Anton-approved default 2026-12-05 (deep league).
 
 // Players on `abbr` now with a positive games-played share, biggest first; `named` is the first
 // USAGE_SPLIT_MAX_NAMED at or above USAGE_SPLIT_MIN_SHARE. null when there is nobody to name.
 export function buildUsageSplit({ windowStats, playersMap, abbr, metric }) {
   if (!windowStats) return null
+  const countKey = USAGE_SPLIT_METRICS.find(m => m.id === metric)?.count ?? null
   const candidates = []
   for (const [id, stats] of windowStats) {
     const info = playersMap?.[id]
     if (normalizeTeamForSchedule(info?.team) !== abbr) continue
     const share = stats?.usage?.[metric]
     if (!Number.isFinite(share) || !(share > 0)) continue
-    candidates.push({ id, name: info.last_name ?? info.full_name ?? id, position: info.position ?? null, share })
+    // The player's window total: matches the share's numerator except for weeks whose team is unresolved.
+    const total = countKey ? stats.totals?.[countKey] : null
+    const count = Number.isFinite(total) ? total : null
+    candidates.push({ id, name: info.last_name ?? info.full_name ?? id, position: info.position ?? null, share, count })
   }
   candidates.sort((a, b) => b.share - a.share || String(a.id).localeCompare(String(b.id)))
   const named = candidates.filter(c => c.share >= USAGE_SPLIT_MIN_SHARE).slice(0, USAGE_SPLIT_MAX_NAMED)

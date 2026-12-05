@@ -271,7 +271,8 @@ describe('TeamDetail — Depth chart tab', () => {
 
   it('20: depth view renders without the overview gates', () => {
     renderAt('/teams/KC?view=depth', { playersMap, loaded: false, teamContextByYear: {} })
-    expect(screen.getByTestId('depth-caption')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-depth-title')).toBeInTheDocument()
+    expect(screen.queryByTestId('depth-caption')).toBeNull()
     expect(screen.queryByText('Rostered & tracked')).toBeNull()
   })
 
