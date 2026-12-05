@@ -225,3 +225,16 @@ None of the fixes adds a `full` trigger; depth stays full. Round 2 not run.
 
 
 Approved by Anton 2026-12-05.
+
+## Verification
+
+Implementation: `1034b95` (Session 2, sonnet), diff `5ec2666..1034b95`, 18 files.
+
+Review: implementation-reviewer, depth full (opus/high), 1 round, 0 flags (§1–§4 clean; log `.claude/reviews/team-tab-polish-c.implementation-reviewer.md`). No fix pass needed.
+- Deviations, accepted: tile labels wrap (`leading-snug [&_button]:text-left`) instead of `truncate` — three labels clipped at 375px; EnvironmentSection keeps the `resolvePlayerTeam` import (D4's degraded-reason rule needs it); `computeLeagueStanding` JSDoc metricId wording widened; `docs/signal-registry.md` teamcontext row updated (it enumerated the pop-up's metrics); docs/ui.md section heading kept; pop-up depth "before" screenshots emulated by forcing the OL row transparent (the /teams "before" shots are real).
+- Red-step substitutes, accepted: N1 incomplete/absent case (removed both branch-1 gates); N1 pre-rollover (a) keyed on a passed-in phase season, since the util has no phase input.
+- Red-step gap closed by Session 1: N10b ("with lowerIsBetter ranks the lowest 1st") was not shown red by Session 2. Session 1 applied `const lowerBetter = LOWER_IS_BETTER.has(metricId)` in `computeLeagueStanding`: 1 failed (N10b) | 41 passed; restored, 42/42.
+- Line of scrimmage: Session 2 reproduced fact 10 first (dashes only in the 6px gaps between OL cards); after the fix, OL row 384px = 5×72 + 4×6, no overhang.
+- Smoke: 1440px env-groups 1267.4 vs card 1267, 13 tiles, 0 overlaps; 375px tiles 2-up, no horizontal scroll. Gibbs "DET · 2026 so far"; Tyler Conklin (LAC 2025) "DET · 2026 so far".
+
+Checks re-run by Session 1 at `1034b95`: `npm test` 4040/4040 · `npm run lint` 0 problems · build clean except the >500 kB chunk warning present at base. PROVISIONAL count 69, unchanged. No cross-repo registry change, no backlog lines.
