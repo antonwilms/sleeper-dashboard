@@ -202,3 +202,5 @@ Review: implementation-reviewer, depth light, 1 round, 0 flags. No fix pass need
 - Open (for Anton's judgement, not changed): at 1180px the team-page field still scrolls 45px inside its card (base 61px), so RWR is partly cut until scrolled; 120px outer tiles clip longer names (full name on hover). Line of scrimmage at `top-[24px]` still crosses the OL photos.
 
 Checks re-run by Session 1 at `98eab6a`: `npm test` 4022/4022 · `npm run lint` 0 problems · build clean except the >500 kB chunk warning present at base (Session 2). PROVISIONAL inventory unchanged. No cross-repo entry, no backlog lines.
+
+Signed off by Anton 2026-12-05
