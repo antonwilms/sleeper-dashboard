@@ -1,22 +1,39 @@
 import { DegradedBlock } from './DegradedBlock'
-import { TIER_RANKS } from '../../utils/overviewPerformance'
-import { TIER_BANDS, TIER_BAR, TIER_LABEL } from './tierScale'
+import { TIER_RANKS, performanceAxes, finishBand } from '../../utils/overviewPerformance'
+import { TIER_BANDS, TIER_BAR, TIER_LABEL, TIER_FILL, TIER_INK, CHART_TOTAL_BAR } from './tierScale'
+import { rankPairText } from './rankPairText'
 
 // The pop-up Overview's Performance card body: points per game per season against that season's position
 // tiers, and one season's weekly position finishes. Props only: every number comes from
 // utils/overviewPerformance.js. A missing value is a gap or a dash, never 0.
 
-const PLOT = { left: 16, right: 540, top: 12, bottom: 176 }
+const PLOT = { left: 40, right: 588, top: 12, bottom: 216 }
+const VIEW_H = 298
+const ROW_Y = { label: 236, fpg: 254, rank: 272, rankPpg: 290 }
 const SEG_HALF = 24
-const LABEL_X = 548
-const BAND_FILL = ['fill-dp-up/15', 'fill-dp-up/10', 'fill-dp-up/5']
+const BAR_HALF = 12
+const BAND_LABEL_MIN = 16 // a band shorter than this at the first column gets no inline label
 
-function CardHead({ title, caption }) {
+function CardHead({ title, caption, legend }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mb-3.5">
       <span className="text-[13px] font-semibold text-dp-text">{title}</span>
       <span className="text-xs text-dp-muted">{caption}</span>
+      {legend}
     </div>
+  )
+}
+
+function TierLegend() {
+  return (
+    <span data-testid="perf-legend" className="ml-auto flex items-center gap-3 text-xs text-dp-muted">
+      {TIER_BANDS.map(b => (
+        <span key={b} className="flex items-center gap-1.5">
+          <span aria-hidden="true" className={`inline-block h-2 w-3 rounded-sm ${TIER_BAR[b]}`} />
+          {TIER_LABEL[b]}
+        </span>
+      ))}
+    </span>
   )
 }
 
@@ -36,22 +53,36 @@ function runs(points) {
   return out
 }
 
-function SeasonChart({ position, series }) {
-  const values = series
-    .flatMap(s => [s.fpg, ...TIER_RANKS.map(k => s.tiers[k])])
-    .filter(Number.isFinite)
-  if (values.length === 0) return noHistory()
-  const lo = Math.min(...values) - 1
-  const hi = Math.max(...values) + 1
-  const y = v => PLOT.bottom - ((v - lo) / (hi - lo)) * (PLOT.bottom - PLOT.top)
-  const x = i => PLOT.left + ((i + 0.5) * (PLOT.right - PLOT.left)) / series.length
+// The season column's hover: `2025 · 16 games · 264.3 pts · 16.5 per game · RB5 · RB7/g`.
+function seasonTitle(position, s) {
+  if (!Number.isFinite(s.fpg)) return `${s.label} · no scored games`
+  const parts = [s.label, `${s.games} game${s.games === 1 ? '' : 's'}`]
+  if (Number.isFinite(s.total)) parts.push(`${s.total.toFixed(1)} pts`)
+  parts.push(`${s.fpg.toFixed(1)} per game`)
+  if (s.rankTotal != null) parts.push(rankPairText(position, s.rankTotal, s.rankPpg))
+  return parts.join(' · ')
+}
 
-  // Column i draws its own 48-unit segment and the join to the next column, between two heights that
-  // each side supplies (null → that side has no bound, so no join).
+function SeasonChart({ position, series }) {
+  const axes = performanceAxes(series)
+  if (axes == null) return noHistory()
+  const h = PLOT.bottom - PLOT.top
+  // A negative value is drawn on the baseline; its labels and hover print the real number.
+  const y = v => PLOT.bottom - (Math.max(0, v) / axes.ppg.top) * h
+  const yTotal = v => PLOT.bottom - (Math.max(0, v) / axes.total.top) * h
+  const colW = (PLOT.right - PLOT.left) / series.length
+  const x = i => PLOT.left + (i + 0.5) * colW
+
+  // Column i draws its own segment (reaching the plot edge at either end) and the join to the next
+  // column, between two heights that each side supplies (null → that side has no bound, so no join).
   const shapes = i => {
     const own = series[i].tiers
     const next = series[i + 1]?.tiers
-    const flat = { x1: x(i) - SEG_HALF, x2: x(i) + SEG_HALF, a: own, b: own }
+    const flat = {
+      x1: i === 0 ? PLOT.left : x(i) - SEG_HALF,
+      x2: i === series.length - 1 ? PLOT.right : x(i) + SEG_HALF,
+      a: own, b: own,
+    }
     return next ? [flat, { x1: x(i) + SEG_HALF, x2: x(i + 1) - SEG_HALF, a: own, b: next }] : [flat]
   }
   const bands = [[null, 12], [12, 24], [24, 36]]
@@ -59,9 +90,17 @@ function SeasonChart({ position, series }) {
 
   const line = runs(series.map((s, i) => (Number.isFinite(s.fpg) ? { x: x(i), y: y(s.fpg) } : null)))
 
+  // Each band is labelled at the left edge, where it sits at the first column.
+  const bandLabels = bands.flatMap(([upper, lower], bi) => {
+    const top = bound(series[0].tiers, upper)
+    const bottom = bound(series[0].tiers, lower)
+    if (top == null || bottom == null || bottom - top < BAND_LABEL_MIN) return []
+    return [{ band: TIER_BANDS[bi], text: `${position}${bi + 1}`, y: (top + bottom) / 2 + 4.5 }]
+  })
+
   return (
     <div className="overflow-x-auto dpwide:max-w-[760px]">
-      <svg data-testid="perf-chart" viewBox="0 0 640 236" className="w-full min-w-[600px]">
+      <svg data-testid="perf-chart" viewBox={`0 0 640 ${VIEW_H}`} className="w-full min-w-[600px]">
         {series.map((s, i) => (
           <g
             key={s.key}
@@ -75,7 +114,7 @@ function SeasonChart({ position, series }) {
                 {bands.map(([upper, lower], bi) => {
                   const ys = [bound(a, upper), bound(b, upper), bound(b, lower), bound(a, lower)]
                   if (ys.includes(null)) return null
-                  return <polygon key={lower} className={BAND_FILL[bi]} points={`${x1},${ys[0]} ${x2},${ys[1]} ${x2},${ys[2]} ${x1},${ys[3]}`} />
+                  return <polygon key={lower} className={TIER_FILL[TIER_BANDS[bi]]} points={`${x1},${ys[0]} ${x2},${ys[1]} ${x2},${ys[2]} ${x1},${ys[3]}`} />
                 })}
                 {TIER_RANKS.map(k => (a[k] != null && b[k] != null
                   ? <line key={k} x1={x1} x2={x2} y1={y(a[k])} y2={y(b[k])} className="stroke-dp-border" strokeDasharray="3 3" />
@@ -84,31 +123,52 @@ function SeasonChart({ position, series }) {
             ))}
           </g>
         ))}
-        {TIER_RANKS.map((k, i) => {
-          const last = series.findLast(s => s.tiers[k] != null)
-          return last
-            ? <text key={k} x={LABEL_X} y={y(last.tiers[k]) + 4} fontSize="13" className="fill-dp-muted">{`${position}${i + 1} tier`}</text>
-            : null
-        })}
+        {axes.ppg.ticks.map(t => (
+          <line key={t} data-testid={`perf-grid-${t}`} x1={PLOT.left} x2={PLOT.right} y1={y(t)} y2={y(t)} className={t === 0 ? 'stroke-dp-border-raised' : 'stroke-dp-border'} />
+        ))}
+        {axes.ppg.ticks.map(t => (
+          <text key={t} data-testid={`perf-ytick-${t}`} x={PLOT.left - 6} y={y(t) + 4.5} textAnchor="end" fontSize="13" className="font-dp-mono fill-dp-muted">{t}</text>
+        ))}
+        {/* The right axis shares the left axis's gridlines, tick for tick. */}
+        {axes.total?.ticks.map((t, j) => (
+          <text key={t} data-testid={`perf-ttick-${t}`} x={PLOT.right + 6} y={y(axes.ppg.ticks[j]) + 4.5} textAnchor="start" fontSize="13" className="font-dp-mono fill-dp-muted">{t}</text>
+        ))}
+        {series.map((s, i) => (axes.total && Number.isFinite(s.total) && s.total > 0
+          ? <rect key={s.key} data-testid={`perf-bar-${s.key}`} data-total={s.total.toFixed(1)} x={x(i) - BAR_HALF} width={2 * BAR_HALF} y={yTotal(s.total)} height={PLOT.bottom - yTotal(s.total)} className={CHART_TOTAL_BAR} />
+          : null))}
+        {bandLabels.map(l => (
+          <text key={l.band} data-testid={`perf-band-label-${l.band}`} x={PLOT.left + 4} y={l.y} fontSize="13" className={`font-dp-mono ${TIER_INK[l.band]}`}>{l.text}</text>
+        ))}
         {line.filter(r => r.length > 1).map(r => (
-          <polyline key={r[0].x} points={r.map(p => `${p.x},${p.y}`).join(' ')} fill="none" strokeWidth="2" className="stroke-dp-text" />
+          <polyline key={r[0].x} data-testid="perf-line" points={r.map(p => `${p.x},${p.y}`).join(' ')} fill="none" strokeWidth="2" className="stroke-dp-text" />
         ))}
         {series.map((s, i) => (
           <g key={s.key}>
             {Number.isFinite(s.fpg) && (
               <circle data-testid={`perf-pt-${s.key}`} cx={x(i)} cy={y(s.fpg)} r="5" strokeWidth="2" className="fill-dp-card stroke-dp-text" />
             )}
-            <text data-testid={`perf-label-${s.key}`} x={x(i)} y="196" textAnchor="middle" fontSize="13" className="fill-dp-muted">{s.label}</text>
+            <text data-testid={`perf-label-${s.key}`} x={x(i)} y={ROW_Y.label} textAnchor="middle" fontSize="13" className="fill-dp-muted">{s.label}</text>
             {/* PROVISIONAL(no-data): FP/G gap — no finite season points for this player · the row's fantasyPoints is not finite, or he has no live line · a scored row for that season */}
-            <text data-testid={`perf-fpg-${s.key}`} x={x(i)} y="214" textAnchor="middle" fontSize="13" className="font-dp-mono fill-dp-text">
+            <text data-testid={`perf-fpg-${s.key}`} x={x(i)} y={ROW_Y.fpg} textAnchor="middle" fontSize="13" className="font-dp-mono fill-dp-text">
               {Number.isFinite(s.fpg) ? s.fpg.toFixed(1) : '—'}
             </text>
+            {s.rankTotal != null && (
+              <text data-testid={`perf-rank-total-${s.key}`} x={x(i)} y={ROW_Y.rank} textAnchor="middle" fontSize="13" className={`font-dp-mono ${TIER_INK[finishBand(s.rankTotal)]}`}>
+                {`${position}${s.rankTotal}`}
+              </text>
+            )}
             {s.rankPpg != null && (
-              <text data-testid={`perf-rank-${s.key}`} x={x(i)} y="230" textAnchor="middle" fontSize="13" className="font-dp-mono fill-dp-up-text">
+              <text data-testid={`perf-rank-${s.key}`} x={x(i)} y={ROW_Y.rankPpg} textAnchor="middle" fontSize="13" className={`font-dp-mono ${TIER_INK[finishBand(s.rankPpg)]}`}>
                 {`${position}${s.rankPpg}/g`}
               </text>
             )}
           </g>
+        ))}
+        {/* Hover targets, drawn last so they sit on top. */}
+        {series.map((s, i) => (
+          <rect key={s.key} data-testid={`perf-hit-${s.key}`} x={x(i) - colW / 2} y={0} width={colW} height={VIEW_H} fill="transparent">
+            <title>{seasonTitle(position, s)}</title>
+          </rect>
         ))}
       </svg>
     </div>
@@ -161,19 +221,8 @@ function WeeklyStripBlock({ position, strip, stripSeason, stripLabel }) {
   const maxPoints = Math.max(0, ...strip.weeks.filter(w => w.kind === 'played').map(w => w.points))
   return (
     <>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mb-2">
+      <div className="mb-2">
         <span className="text-[13px] font-semibold text-dp-text">{stripLabel} by week</span>
-        <span data-testid="perf-strip-caption" className="text-xs text-dp-muted">
-          {strip.played === 0 ? 'No games yet' : `${strip.top12} of ${strip.played} games as a top-12 ${position}`}
-        </span>
-        <span className="ml-auto flex items-center gap-3 text-xs text-dp-muted">
-          {TIER_BANDS.map(b => [TIER_BAR[b], TIER_LABEL[b]]).map(([cls, text]) => (
-            <span key={text} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={`inline-block h-2 w-3 rounded-sm ${cls}`} />
-              {text}
-            </span>
-          ))}
-        </span>
       </div>
       <div className="overflow-x-auto">
         <div className="flex items-end gap-1 h-[96px] min-w-[540px] 2xl:min-w-0">
@@ -189,7 +238,11 @@ export function OverviewPerformance({ position, series, strip, stripSeason, stri
     // From 2xl the season chart and the by-week strip sit side by side.
     <div className={strip != null ? '2xl:grid 2xl:grid-cols-[2fr_1fr] 2xl:gap-6 2xl:items-start' : undefined}>
       <div className="min-w-0">
-        <CardHead title="Performance" caption={`points per game against the ${position} tiers of each season`} />
+        <CardHead
+          title="Performance"
+          caption={`points per game (line, left axis) and season total (bars, right axis) against each season's ${position} tiers`}
+          legend={<TierLegend />}
+        />
         {series.length === 0 ? noHistory() : <SeasonChart position={position} series={series} />}
       </div>
       {strip != null && (

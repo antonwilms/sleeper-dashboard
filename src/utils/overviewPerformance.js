@@ -25,9 +25,11 @@ function seriesItem({ key, season, label, lines, ranks, playersMap, playerId, po
   const line = lines?.[playerId]
   return {
     key, season, label,
-    // PROVISIONAL(no-data): FP/G gap — no finite season points for this player · the row's fantasyPoints is not finite, or he has no live line · a scored row for that season
+    // PROVISIONAL(no-data): FP/G and total gap — no finite season points for this player · the row's fantasyPoints is not finite, or he has no live line · a scored row for that season
     fpg: line ? line.points / line.games : null,
     games: line?.games ?? null,
+    total: Number.isFinite(line?.points) ? line.points : null,
+    rankTotal: ranks?.get(playerId)?.posRank ?? null,
     rankPpg: ranks?.get(playerId)?.posRankPpg ?? null,
     tiers: tierCutoffs(lines, ranks, playersMap, position),
   }
@@ -44,6 +46,37 @@ export function buildPerformanceSeries({ careerStats, playersMap, playerId, posi
   })
   if (live) series.push(seriesItem({ key: 'live', ...live, playersMap, playerId, position }))
   return series
+}
+
+const PPG_STEPS = [1, 2, 5, 10]
+const TOTAL_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+export const PPG_INTERVALS = 4
+
+// The smallest step from `steps` × a power of ten that is ≥ raw; 1 when raw is not positive.
+export function niceStep(raw, steps = PPG_STEPS) {
+  if (!(raw > 0)) return 1
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  return steps.find(s => s * mag >= raw - 1e-9) * mag
+}
+
+const ticksOf = (step, n) => Array.from({ length: n + 1 }, (_, i) => Number((i * step).toFixed(6)))
+
+// The season chart's two axes, both from 0. Left: points per game over the player's values and every
+// tier cutoff, 10% headroom, 1/2/5 steps. Right: season total points on the same number of intervals,
+// so its ticks sit on the left axis's gridlines (finer steps keep the bars from looking short).
+// → { ppg: { top, ticks }, total: { top, ticks } | null }, or null with no finite PPG value.
+export function performanceAxes(series) {
+  const ppgValues = series.flatMap(s => [s.fpg, ...TIER_RANKS.map(k => s.tiers[k])]).filter(Number.isFinite)
+  if (ppgValues.length === 0) return null
+  const ppgMax = Math.max(...ppgValues) * 1.1
+  const step = niceStep(ppgMax / PPG_INTERVALS)
+  const n = Math.max(1, Math.ceil(ppgMax / step - 1e-9))
+  const totals = series.map(s => s.total).filter(v => Number.isFinite(v) && v > 0)
+  const totalStep = totals.length ? niceStep(Math.max(...totals) / n, TOTAL_STEPS) : null
+  return {
+    ppg: { top: n * step, ticks: ticksOf(step, n) },
+    total: totalStep == null ? null : { top: n * totalStep, ticks: ticksOf(totalStep, n) },
+  }
 }
 
 export function finishBand(finish) {

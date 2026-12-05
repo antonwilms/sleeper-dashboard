@@ -4,10 +4,11 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { createElement } from 'react'
 import { render, screen, cleanup } from '@testing-library/react'
-import { buildPerformanceSeries, weeklyStripFromCareer, weeklyStripFromLive } from './overviewPerformance'
+import { buildPerformanceSeries, performanceAxes, weeklyStripFromCareer, weeklyStripFromLive } from './overviewPerformance'
 import { rankDual, seasonLinesFromCareer } from './weeklyRanks'
 import { buildRegWeekIndex } from './weeklySchedule'
 import { OverviewPerformance } from '../components/dp/OverviewPerformance'
+import { TIER_FILL, TIER_INK } from '../components/dp/tierScale'
 
 afterEach(cleanup)
 
@@ -176,5 +177,116 @@ describe('unavailable basis (5)', () => {
     expect(build(seasonRows)).toEqual({ status: 'unavailable', missing: 1 })
     const scaledTe = { p: seasonRows.p, t: { ...seasonRows.t, weeklyPointsMethod: 'scaled' } }
     expect(build(scaledTe).status).toBe('ok')
+  })
+})
+
+describe('slice 2: totals, axes and chart marks', () => {
+  it('a season carries its total points and total rank; so does the live item', () => {
+    const careerStats = {
+      2023: { p: { gamesPlayed: 10, fantasyPoints: 150 }, q: { gamesPlayed: 16, fantasyPoints: 320 } },
+      2024: { p: { gamesPlayed: 2, fantasyPoints: 60 }, q: { gamesPlayed: 16, fantasyPoints: 160 } },
+      2025: { p: { gamesPlayed: 5, fantasyPoints: null }, q: { gamesPlayed: 16, fantasyPoints: 160 } },
+    }
+    const playersMap = { p: { position: 'WR' }, q: { position: 'WR' } }
+    const args = { careerStats, playersMap, playerId: 'p', position: 'WR', axisSeasons: [2023, 2024, 2025] }
+    const [a, b, c] = buildPerformanceSeries({ ...args, live: null })
+    expect(a).toMatchObject({ total: 150, rankTotal: 2 })
+    expect(b).toMatchObject({ total: 60, rankTotal: 2 })
+    expect(c.total).toBeNull()
+    expect(c.rankTotal).toBeNull()
+    expect(a.rankTotal).toBe(rankDual(seasonLinesFromCareer(careerStats[2023]), playersMap).get('p').posRank)
+
+    const lines = { p: { points: 42, games: 3 }, q: { points: 30, games: 3 } }
+    const live = buildPerformanceSeries({
+      ...args, live: { season: 2026, label: "'26 so far", lines, ranks: rankDual(lines, playersMap) },
+    }).find(s => s.key === 'live')
+    expect(live).toMatchObject({ total: 42, rankTotal: 1 })
+  })
+
+  const tiers = { 12: 14, 24: 11, 36: 9 }
+  const item = (season, fpg, games, rankTotal, rankPpg, t = tiers) => ({
+    key: `s${season}`, season, label: String(season), fpg, games,
+    total: fpg == null ? null : fpg * games, rankTotal, rankPpg, tiers: t,
+  })
+  const hand = [item(2023, 16.5, 16, 5, 7), item(2024, 12, 16, 18, 20), item(2025, 8, 10, 30, 40), item(2026, null, null, null, null)]
+  const renderChart = (series = hand) => render(createElement(OverviewPerformance, {
+    position: 'RB', series, strip: null, stripSeason: null, stripLabel: null,
+  }))
+
+  it('axes start at 0 with rounded ticks', () => {
+    expect(performanceAxes(hand)).toEqual({
+      ppg: { top: 20, ticks: [0, 5, 10, 15, 20] }, total: { top: 320, ticks: [0, 80, 160, 240, 320] },
+    })
+    const low = performanceAxes([item(2025, 3, 15, 50, 55, { 12: 9.5, 24: 7, 36: 5.5 })])
+    expect(low.ppg.ticks[0]).toBe(0)
+    expect(low.ppg.top).toBeGreaterThanOrEqual(9.5)
+    expect(low.ppg.ticks).toEqual([0, 5, 10, 15])
+    expect(performanceAxes(hand.map(s => ({ ...s, total: null }))).total).toBeNull()
+    expect(performanceAxes([item(2026, null, null, null, null, { 12: null, 24: null, 36: null })])).toBeNull()
+  })
+
+  it('the rendered axis has a 0 tick, gridlines and right-axis labels', () => {
+    renderChart()
+    for (const t of [0, 5, 10, 15, 20]) {
+      expect(screen.getByTestId(`perf-ytick-${t}`).textContent).toBe(String(t))
+      expect(screen.getByTestId(`perf-grid-${t}`)).toBeTruthy()
+    }
+    for (const t of [0, 80, 160, 240, 320]) expect(screen.getByTestId(`perf-ttick-${t}`)).toBeTruthy()
+    expect(screen.queryByTestId('perf-ytick-25')).toBeNull()
+  })
+
+  it('total points are bars behind the line', () => {
+    renderChart()
+    const first = screen.getByTestId('perf-bar-s2023')
+    expect(first.getAttribute('data-total')).toBe('264.0')
+    expect(Number(first.getAttribute('height'))).toBeCloseTo((264 / 320) * 204, 1)
+    expect(screen.queryByTestId('perf-bar-s2026')).toBeNull()
+    const bars = ['s2023', 's2024', 's2025'].map(k => screen.getByTestId(`perf-bar-${k}`))
+    const marks = [...screen.getAllByTestId('perf-line'), ...screen.getAllByTestId(/^perf-pt-/)]
+    for (const bar of bars) {
+      for (const mark of marks) expect(bar.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('rank labels and bands take the tier scale, never dp-up', () => {
+    renderChart()
+    const cases = [
+      ['s2023', 'RB5', 'RB7/g', TIER_INK.top12],
+      ['s2024', 'RB18', 'RB20/g', TIER_INK.top24],
+      ['s2025', 'RB30', 'RB40/g', TIER_INK.rest],
+    ]
+    for (const [key, total, perGame, ink] of cases) {
+      for (const [id, text] of [[`perf-rank-total-${key}`, total], [`perf-rank-${key}`, perGame]]) {
+        const el = screen.getByTestId(id)
+        expect(el.textContent, id).toBe(text)
+        expect(el.getAttribute('class').split(' '), id).toContain(ink)
+      }
+    }
+    expect(screen.queryByTestId('perf-rank-total-s2026')).toBeNull()
+    expect(screen.queryByTestId('perf-rank-s2026')).toBeNull()
+
+    const fills = id => [...screen.getByTestId(id).querySelectorAll('polygon')].map(p => p.getAttribute('class'))
+    expect(fills('perf-col-s2026')).toEqual(Object.values(TIER_FILL))
+    for (const key of ['s2023', 's2024', 's2025']) expect(fills(`perf-col-${key}`)).toHaveLength(6)
+    for (const [band, text] of [['top12', 'RB1'], ['top24', 'RB2'], ['rest', 'RB3']]) {
+      const label = screen.getByTestId(`perf-band-label-${band}`)
+      expect(label.textContent).toBe(text)
+      expect(label.getAttribute('class').split(' ')).toContain(TIER_INK[band])
+    }
+    expect(screen.getByTestId('perf-chart').querySelectorAll('[class*="dp-up"]')).toHaveLength(0)
+  })
+
+  it('a band too thin at the first column gets no inline label', () => {
+    renderChart([item(2024, 16.5, 16, 5, 7, { 12: 14, 24: 13.5, 36: 9 }), item(2025, 12, 16, 18, 20)])
+    expect(screen.getByTestId('perf-band-label-top12')).toBeTruthy()
+    expect(screen.getByTestId('perf-band-label-rest')).toBeTruthy()
+    expect(screen.queryByTestId('perf-band-label-top24')).toBeNull()
+  })
+
+  it("each season column's hover names games, total, PPG and both ranks", () => {
+    renderChart()
+    const title = id => screen.getByTestId(id).querySelector('title').textContent
+    expect(title('perf-hit-s2023')).toBe('2023 · 16 games · 264.0 pts · 16.5 per game · RB5 · RB7/g')
+    expect(title('perf-hit-s2026')).toBe('2026 · no scored games')
   })
 })

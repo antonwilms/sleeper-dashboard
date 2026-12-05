@@ -7,7 +7,8 @@ import { render, screen, cleanup, within, fireEvent } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { ProfileDataContext } from '../../context/ProfileDataContext'
 import { PlayerDetailModal } from './PlayerDetailModal'
-import { TIER_BAR } from './tierScale'
+import { TIER_BANDS, TIER_BAR, TIER_LABEL, TIER_TEXT } from './tierScale'
+import { finishBand } from '../../utils/overviewPerformance'
 
 expect.extend(jestDomMatchers)
 afterEach(() => { cleanup(); localStorage.removeItem('market-window') })
@@ -118,7 +119,13 @@ describe('Performance (7, 8)', () => {
   it('8: the strip counts played weeks only; bye, dnp and future weeks draw no bar and no number', () => {
     renderModal('a', perfContext())
     // Weeks 1, 2, 5 played; 3 DNP (DAL plays); 4 bye; 6–18 future.
-    expect(screen.getByTestId('perf-strip-caption').textContent).toBe('3 of 3 games as a top-12 WR')
+    expect(screen.queryByTestId('perf-strip-caption')).toBeNull()
+    const legends = screen.getAllByTestId('perf-legend')
+    expect(legends).toHaveLength(1)
+    for (const band of TIER_BANDS) {
+      expect(legends[0].querySelector(`.${TIER_BAR[band]}`), band).not.toBeNull()
+      expect(legends[0].textContent).toContain(TIER_LABEL[band])
+    }
     for (const [week, kind] of [[3, 'dnp'], [4, 'bye'], [6, 'future']]) {
       const col = screen.getByTestId(`perf-week-${week}`)
       expect(col).toHaveAttribute('data-kind', kind)
@@ -182,8 +189,10 @@ describe('Usage (9, 10)', () => {
     expect(screen.getAllByTestId('usage-mini-aDOT-seg')).toHaveLength(2)
     expect(screen.queryByTestId('usage-mini-aDOT-band')).toBeNull()
     expect(screen.getByTestId('usage-mini-snapShare-band')).toBeInTheDocument()
-    expect(screen.getByTestId('usage-mini-aDOT-rank')).not.toHaveClass('text-dp-up-text')
-    expect(screen.getByTestId('usage-mini-snapShare-rank')).toHaveClass('text-dp-up-text')
+    expect(screen.getByTestId('usage-mini-aDOT-rank')).toHaveClass('text-dp-muted')
+    const snap = screen.getByTestId('usage-mini-snapShare-rank')
+    expect(snap).toHaveClass(TIER_TEXT[finishBand(Number(snap.textContent.replace(/^\D+/, '')))])
+    expect(screen.getByTestId('overview-usage').querySelectorAll('[class*="dp-up"]')).toHaveLength(0)
   })
 })
 

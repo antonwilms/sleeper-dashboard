@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { DefinitionPopover } from './DefinitionPopover'
 import { buildUsageGrid } from '../../utils/usageEfficiency'
 import { RANK_TEXT } from './typeScale'
+import { TIER_FILL, TIER_TEXT } from './tierScale'
+import { finishBand } from '../../utils/overviewPerformance'
 
 // The pop-up Overview's Usage card body: one small chart per usage-grid row. Props only. Values, ranks and
 // bands come from usageEfficiency.buildUsageGrid — the Usage tab's own call — and this component only
@@ -52,7 +54,7 @@ function MiniChart({ row }) {
         <polygon
           key={run[0].i}
           data-testid={`usage-mini-${row.id}-band`}
-          className="fill-dp-up/15"
+          className={TIER_FILL.top12}
           points={pts([...along(run, c => c.band.best), ...along(run, c => c.band.top12).reverse()])}
         />
       ))}
@@ -91,7 +93,7 @@ function Mini({ position, row, columns }) {
           <span
             data-testid={`usage-mini-${row.id}-rank`}
             title={`#${latest.rank} of ${latest.of}`}
-            className={`font-dp-mono ${RANK_TEXT} ${row.direction === 'neutral' ? 'text-dp-muted' : 'text-dp-up-text'}`}
+            className={`font-dp-mono ${RANK_TEXT} ${row.direction === 'neutral' ? 'text-dp-muted' : TIER_TEXT[finishBand(latest.rank)]}`}
           >
             {`${position}${latest.rank}`}
           </span>
