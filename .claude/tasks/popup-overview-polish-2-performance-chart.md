@@ -330,3 +330,5 @@ plan-reviewer (light, sonnet), 2026-12-05. One flag:
 - [edge-case] Test 5 asserted three band polygons in `perf-col-s2023`, but every column except the last also draws a join segment, so it holds six. **Fixed**: test 5 now asserts on `perf-col-s2026`, the last column.
 
 The reviewer had no search tool. Session 1 stood in for it and grepped `perf-strip-caption|BAND_FILL|perf-rank|perf-chart|fill-dp-up|\.top12\b` over `src` and `docs` at `c51c817`. Every hit is covered by the plan, or is out of scope: `strip.top12` at `overviewPerformance.test.js:133`, and the unrelated `QB_ROOKIE_STARTER_PPG.top12`. `grep -rn "PROVISIONAL(" src/ | wc -l` = 69.
+
+Approved by Anton 2026-12-05.
