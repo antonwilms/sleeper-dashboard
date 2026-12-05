@@ -192,3 +192,13 @@ Tests: if any test pins a superseded class string, change it to assert the behav
 - whether there is page scroll at 1180 and at 375
 
 Session 2 trialled all four as temporary DOM edits before this amendment: no overlap, no spill, 9.8px minimum stats gap, no page scroll.
+
+## Verification
+
+Implementation: `98eab6a` (Session 2, sonnet), diff `0152134..98eab6a`, 16 files. Amendment 1 (`0152134`) approved by Session 1 mid-implementation, after Session 2 measured that the as-specified geometry did not fit live (points spill, TE×RT slot overlap, stats crowding, usage wrap).
+
+Review: implementation-reviewer, depth light, 1 round, 0 flags. No fix pass needed.
+- Deviations, accepted: `mt-1` on the rank/points row; InjuryCode keeps `ml-1`; CSS comment on 188px; N7/N8 fixtures add `playerRows` entries (pop-up renders no tabs without them); U6 red step substituted (lines forced to `careerStats[2025]`, fails WR1≠WR2 — same wrong-basis defect).
+- Open (for Anton's judgement, not changed): at 1180px the team-page field still scrolls 45px inside its card (base 61px), so RWR is partly cut until scrolled; 120px outer tiles clip longer names (full name on hover). Line of scrimmage at `top-[24px]` still crosses the OL photos.
+
+Checks re-run by Session 1 at `98eab6a`: `npm test` 4022/4022 · `npm run lint` 0 problems · build clean except the >500 kB chunk warning present at base (Session 2). PROVISIONAL inventory unchanged. No cross-repo entry, no backlog lines.
