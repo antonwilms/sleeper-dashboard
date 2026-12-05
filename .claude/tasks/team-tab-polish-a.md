@@ -184,6 +184,16 @@ Round 1 (plan-reviewer, light, 2026-12-05) — 1 flag:
 - `FLAG [mechanical]` D6 left `MICRO_LABEL` imported but unused in `EnvironmentSection.jsx` → **fixed**: D6 now removes the import.
 - Reviewer noted it could not search the test tree for other pins of the removed text. Session 1 grepped all of `src/**/*.test.*` at planning time for `depth-caption`, `Not on the depth chart`, `dc-usage`, `buildUsageSplit`, `Team by season`, `DISPLAY ONLY`, `of 32`/`of N` and `Depth chart`: every hit in scope is in U1–U15; the rest are out-of-scope sections listed under Out of scope.
 
+Approved by Anton 2026-12-05.
+
 ## Verification
 
-Approved by Anton 2026-12-05.
+Implementation: `aad6e40` (Session 2, sonnet), diff `6c9b53f..aad6e40`, 17 files.
+
+Review: implementation-reviewer, depth light, 1 round, 0 flags (one SCOPE note). No fix pass needed.
+- SCOPE: `PlayerDetailModal.overview.test.jsx` (Environment (11)) touched though not listed — accepted: a direct consequence of D5 (it compared the Overview tooltip with the Team tab's visible `1st of 4`); now compares with the Team tab's `title`, shown red with "of N" restored.
+- Deviation, U9 red step: the named `split.scale - sum` equals `1 - sum` whenever sum ≤ 1, so it cannot go red; substitute `1 - named[0].share` (70% vs 50%) triggers the named defect — accepted.
+- Deviation, U3/N5 red step: `window && unit === 'offense'` — same defect as moving the block into the offence branch — accepted.
+- Open (for slice B, not changed): popover panel text renders semibold, inherited from the title div wrapping `DefinitionPopover`; games-played shares vs window-total counts can look out of order (Shaheed 13% · 33 tgt above Kupp 13% · 40 tgt) — by design (D7).
+
+Checks re-run by Session 1 at `aad6e40`: `npm test` 4008/4008 · `npm run lint` 0 problems · build clean except the >500 kB chunk warning present at base (Session 2). PROVISIONAL inventory unchanged (two `heuristic` tags moved within `UsageSplit.jsx`). No cross-repo entry, no backlog lines.
