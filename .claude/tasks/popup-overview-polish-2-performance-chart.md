@@ -368,3 +368,5 @@ Open items for Anton:
 - **Hover tooltip:** the `<title>` text was confirmed in the DOM, but the native tooltip was not seen on screen.
 - **Off-season view:** not smoked.
 - **Remaining sky blue:** other `dp-up` uses in the pop-up remain (Out of scope, first bullet).
+
+Signed off by Anton 2026-12-05
