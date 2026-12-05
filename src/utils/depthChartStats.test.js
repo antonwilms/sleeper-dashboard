@@ -88,6 +88,15 @@ describe('depthChartStats', () => {
     expect(count('fpShare')).toBeNull()
   })
 
+  it('N11: games is the window\'s games played, not the share\'s basis, and null when absent', () => {
+    const playersMap = { a: { position: 'WR', team: 'DAL', last_name: 'a' } }
+    const entry = { usage: { tgtShare: 0.2, fpShare: 0.2 }, totals: { rec_tgt: 33 }, gp: 6, basisGp: { tgtShare: 5 } }
+    const games = (stats, metric) => buildUsageSplit({ windowStats: new Map([['a', stats]]), playersMap, abbr: 'DAL', metric }).named[0].games
+    expect(games(entry, 'tgtShare')).toBe(6)
+    expect(games(entry, 'fpShare')).toBe(6)
+    expect(games({ ...entry, gp: undefined }, 'tgtShare')).toBeNull()
+  })
+
   const facts = (id, extra = {}) => buildStarterFacts({
     ids: [id],
     lines: null,

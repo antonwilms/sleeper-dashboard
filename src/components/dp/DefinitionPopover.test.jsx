@@ -147,3 +147,13 @@ describe('DefinitionPopover — strategy', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
+
+describe('DefinitionPopover — weight', () => {
+  it.each([['default', {}], ['fixed', { strategy: 'fixed' }]])('N10 the %s panel is normal weight under a bold trigger; the term stays bold', (_name, props) => {
+    render(<div className="font-semibold"><DefinitionPopover {...CONTENT} {...props}>WOPR</DefinitionPopover></div>)
+    fireEvent.click(screen.getByRole('button', { name: 'WOPR' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveClass('font-normal')
+    expect(dialog.firstElementChild).toHaveClass('font-semibold')
+  })
+})

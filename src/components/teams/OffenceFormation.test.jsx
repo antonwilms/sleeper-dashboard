@@ -4,6 +4,9 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { OffenceFormation } from './OffenceFormation'
 import { espnHeadshotUrl } from '../../utils/espnImages'
+import { finishBand } from '../../utils/overviewPerformance'
+import { TIER_TEXT } from '../dp/tierScale'
+import formationSource from './OffenceFormation.jsx?raw'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
@@ -92,5 +95,48 @@ describe('OffenceFormation — starter names', () => {
     for (let el = button.parentElement; el && el !== card.parentElement; el = el.parentElement) {
       expect(el.className).not.toContain('break-words')
     }
+  })
+})
+
+describe('OffenceFormation — tiles', () => {
+  const slotEntry = (id, code) => ({ id, name: `Player ${id}`, position: code, code, order: 1 })
+  const fact = (extra = {}) => ({ position: 'WR', posRank: 5, points: 100, age: 25, snapPct: 0.8, dyn: 60, ...extra })
+  const tiles = ({ slots = {}, facts = new Map(), injured } = {}) => render(
+    <OffenceFormation chart={{ slots }} ol={ol} olStatus={null} facts={facts} owners={new Map()} ownersKnown={false} injured={injured} />
+  )
+
+  it('N4: the rank chip takes the tier colour finishBand gives, with no threshold of its own', () => {
+    const cases = [[12, 'LWR', 'text-dp-scale-5'], [13, 'SWR', 'text-dp-scale-4'], [24, 'RWR', 'text-dp-scale-4'], [25, 'TE', 'text-dp-muted']]
+    tiles({
+      slots: Object.fromEntries(cases.map(([r, code]) => [code, [slotEntry(`r${r}`, code)]])),
+      facts: new Map(cases.map(([r]) => [`r${r}`, fact({ posRank: r })])),
+    })
+    for (const [r, , literal] of cases) {
+      const chip = screen.getByTestId(`dc-rank-r${r}`)
+      expect(chip).toHaveClass(TIER_TEXT[finishBand(r)])
+      expect(chip).toHaveClass(literal)
+    }
+    expect(formationSource).toMatch(/import \{ finishBand \} from '..\/..\/utils\/overviewPerformance'/)
+    expect(formationSource).not.toMatch(/[<>]=?\s*(12|13|24|25)\b/)
+  })
+
+  it('N5: a QB starter has no Snaps column; an RB with the same facts does', () => {
+    tiles({ slots: { QB: [slotEntry('q', 'QB')] }, facts: new Map([['q', fact({ position: 'QB' })]]) })
+    expect(screen.queryByTestId('dc-snaps-q')).toBeNull()
+    expect(screen.getByTestId('dc-age-q')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-dyn-q')).toBeInTheDocument()
+    cleanup()
+    tiles({ slots: { RB: [slotEntry('q', 'RB')] }, facts: new Map([['q', fact({ position: 'RB' })]]) })
+    expect(screen.getByTestId('dc-snaps-q')).toBeInTheDocument()
+  })
+
+  it('N6: injured tiles read their facts, and an empty list renders no row', () => {
+    const injured = [{ id: 'h1', name: 'Hurt One', position: 'WR', injuryStatus: 'IR', injuryBodyPart: null }]
+    tiles({ injured, facts: new Map([['h1', fact()]]) })
+    expect(screen.getByTestId('dc-rank-h1')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-points-h1')).toBeInTheDocument()
+    cleanup()
+    tiles({ injured: [] })
+    expect(screen.queryByTestId('dc-offchart')).toBeNull()
   })
 })

@@ -5,6 +5,8 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { DepthChart } from './DepthChart'
 import { buildOffChartSkill } from '../../utils/depthChart'
+import { buildStarterFacts, depthChartWindow, depthChartWindowStats } from '../../utils/depthChartStats'
+import { seasonLinesFromCareer } from '../../utils/weeklyRanks'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
@@ -175,9 +177,14 @@ describe('DepthChart', () => {
 
   it('T6: the formation lists a slot in depth order, a null order last', () => {
     setup()
-    const text = screen.getByTestId('dc-slot-QB').textContent
-    expect(screen.getByTestId('dc-player-qb').closest('[data-testid="dc-slot-QB"]')).not.toBeNull()
-    expect(text).toMatch(/Quincy Back.*2 Second Back.*3 Nolan Null/)
+    const slot = screen.getByTestId('dc-slot-QB')
+    const [starter, second, third] = ['dc-card-qb', 'dc-backup-qb2', 'dc-backup-qbN'].map(id => screen.getByTestId(id))
+    for (const el of [starter, second, third]) expect(slot.contains(el)).toBe(true)
+    expect(follows(second, third)).toBe(true)
+    expect(follows(starter, second)).toBe(true)
+    expect(follows(starter, third)).toBe(true)
+    expect(screen.getByTestId('dc-depth-qb2').textContent).toBe('#2')
+    expect(screen.getByTestId('dc-depth-qbN').textContent).toBe('#3')
   })
 
   it('T7: only the user\'s own players read "Your team"; others read their owner or Free agent', () => {
@@ -185,9 +192,11 @@ describe('DepthChart', () => {
     expect(screen.getByTestId('dc-owner-qb').textContent).toBe('Your team')
     expect(screen.getByTestId('dc-owner-qb')).toHaveClass('text-dp-accent')
     expect(screen.getByTestId('dc-owner-wr').textContent).toBe('Other Squad')
-    expect(screen.getByTestId('dc-owner-wr')).toHaveClass('text-dp-muted')
+    expect(screen.getByTestId('dc-owner-wr')).toHaveClass('text-dp-text-4')
     expect(screen.getByTestId('dc-owner-te').textContent).toBe('Free agent')
-    expect(screen.getByTestId('dc-player-qb2').parentElement.textContent).toContain('Your team')
+    expect(screen.getByTestId('dc-owner-qb2').textContent).toBe('Your team')
+    expect(screen.getByTestId('dc-owner-qb2')).toHaveClass('text-dp-accent')
+    expect(screen.getByTestId('dc-owner-qbN').textContent).toBe('Free agent')
     // exactly the My Squad players: qb (starter), qb2 (backup), fb (starter)
     const marked = screen.getAllByText('Your team')
     expect(marked).toHaveLength(3)
@@ -213,9 +222,11 @@ describe('DepthChart', () => {
 
   it('T10: a QB has no snap figure; a receiver does', () => {
     setup({ careerStats })
-    expect(screen.getByTestId('dc-meta-qb').textContent).not.toMatch(/snaps/)
-    expect(screen.getByTestId('dc-meta-wr').textContent).toContain('88% snaps')
-    expect(screen.getByTestId('dc-meta-wr').textContent).toContain('Dyn —')
+    expect(screen.queryByTestId('dc-snaps-qb')).toBeNull()
+    expect(screen.getByTestId('dc-meta-qb').children).toHaveLength(2)
+    expect(screen.getByTestId('dc-snaps-wr').textContent).toContain('88%')
+    expect(screen.getByTestId('dc-dyn-wr').textContent).toContain('—')
+    expect(screen.getByTestId('dc-age-wr')).toBeInTheDocument()
   })
 
   it('T11: no subject ring on the team page', () => {
@@ -278,23 +289,32 @@ describe('DepthChart — off the depth chart, and the K card', () => {
     healthy: { team: 'KC', position: 'WR', full_name: 'Healthy Receiver', depth_chart_position: null, status: 'Active', injury_status: null },
   }
 
-  it('13: names the slot-less skill player under the formation, and the name opens him', () => {
+  it('13: the slot-less skill player is a dimmed tile in an Injured row inside the formation card', () => {
     const { onOpenPlayerDetail } = setup({ playersMap: withHurt })
-    const line = screen.getByTestId('dc-offchart')
-    expect(line.textContent).toContain('Injured: Hurt Receiver WR')
-    expect(line.textContent).not.toContain('Not on the depth chart')
-    const listed = [...line.querySelectorAll('button[data-testid^="dc-offchart-"]')].map(b => b.dataset.testid.replace('dc-offchart-', ''))
+    const row = screen.getByTestId('dc-offchart')
+    expect(within(row).getByText('Injured')).toBeInTheDocument()
+    const listed = [...row.querySelectorAll('[data-testid^="dc-injured-"]')]
+      .map(el => el.dataset.testid).filter(id => !id.startsWith('dc-injured-body-')).map(id => id.replace('dc-injured-', ''))
     expect(listed).toEqual(buildOffChartSkill({ playersMap: withHurt, abbr: 'KC' }).map(e => e.id))
-    expect(screen.getByTestId('dc-offchart-injury-hurt')).toBeInTheDocument()
-    expect(line.textContent).not.toContain('Mapped Tackle')
-    expect(line.textContent).not.toContain('Healthy Receiver')
+    expect(screen.getByTestId('dc-injured-hurt').textContent).toContain('WR')
+    const code = screen.getByTestId('dc-offchart-injury-hurt')
+    const body = screen.getByTestId('dc-injured-body-hurt')
+    expect(code.textContent).toBe('IR')
+    expect(body.contains(code)).toBe(false)
+    expect(body).toHaveClass('opacity-60')
+    expect(row.textContent).not.toContain('Mapped Tackle')
+    expect(row.textContent).not.toContain('Healthy Receiver')
     fireEvent.click(screen.getByTestId('dc-offchart-hurt'))
     expect(onOpenPlayerDetail).toHaveBeenCalledWith('hurt')
+    const card = screen.getByTestId('dc-formation').parentElement
+    expect(card).toHaveClass('rounded-[12px]')
+    expect(row.closest('.rounded-\\[12px\\]')).toBe(card)
   })
 
   it('13: no line when every skill player has a slot', () => {
     setup()
     expect(screen.queryByTestId('dc-offchart')).toBeNull()
+    expect(screen.queryByText('Injured')).toBeNull()
   })
 
   it('14: the user\'s own kicker reads Your team', () => {
@@ -306,5 +326,60 @@ describe('DepthChart — off the depth chart, and the K card', () => {
     const card = screen.getByTestId('dc-slot-K')
     expect(within(card).getByText('Your team')).toBeInTheDocument()
     expect(within(card).queryByText('yours')).toBeNull()
+  })
+})
+
+describe('DepthChart — backup tiles', () => {
+  const withWr2 = { ...pm, wr2: { team: 'KC', position: 'WR', full_name: 'Second Rec', depth_chart_position: 'LWR', depth_chart_order: 2 } }
+
+  it('N1: a backup is a tile read from buildStarterFacts', () => {
+    const stats = { 2025: { ...careerStats[2025], wr2: snapRow(40) } }
+    setup({ playersMap: withWr2, careerStats: stats })
+    const window = depthChartWindow({ careerStats: stats, currentSeasonTotals: null, liveUsable: false })
+    const windowStats = depthChartWindowStats({ window, careerStats: stats, currentSeasonTotals: null, playersMap: withWr2, gameLogsByYear: null })
+    const f = buildStarterFacts({ ids: ['wr2'], lines: seasonLinesFromCareer(stats[2025]), windowStats, playersMap: withWr2, playerRows: null }).get('wr2')
+    const tile = screen.getByTestId('dc-backup-wr2')
+    expect(tile.querySelector('img[data-testid="headshot"], [data-testid="headshot-fallback"]')).not.toBeNull()
+    expect(within(tile).getByTestId('dc-rank-wr2').textContent).toBe(`${f.position}${f.posRank}`)
+    expect(within(tile).getByTestId('dc-points-wr2').textContent).toBe(`${f.points.toFixed(1)} pts`)
+    expect(within(tile).queryByTestId('dc-meta-wr2')).toBeNull()
+  })
+
+  it('N2: every backup reads its owner, and none before rosters load', () => {
+    setup()
+    expect(within(screen.getByTestId('dc-backup-qbN')).getByTestId('dc-owner-qbN').textContent).toBe('Free agent')
+    expect(within(screen.getByTestId('dc-backup-qb2')).getByTestId('dc-owner-qb2').textContent).toBe('Your team')
+    cleanup()
+    setup({ rosterTeams: null })
+    expect(screen.getByTestId('dc-backup-qb2')).toBeInTheDocument()
+    expect(screen.queryByTestId('dc-owner-qb2')).toBeNull()
+    expect(screen.queryByTestId('dc-owner-qbN')).toBeNull()
+    expect(screen.queryByText('Free agent')).toBeNull()
+  })
+
+  it('N3: three deep with a +n more expander that resets on remount', () => {
+    const deep = { team: 'KC', position: 'QB', depth_chart_position: 'QB' }
+    const playersMap = { ...pm,
+      qbN: { ...deep, full_name: 'Nolan Null', depth_chart_order: 3 },
+      q4: { ...deep, full_name: 'Fourth Qb', depth_chart_order: 4 },
+      q5: { ...deep, full_name: 'Fifth Qb', depth_chart_order: 5 },
+      wrb: { team: 'KC', position: 'WR', full_name: 'Two Rec', depth_chart_position: 'LWR', depth_chart_order: 2 },
+      wrc: { team: 'KC', position: 'WR', full_name: 'Three Rec', depth_chart_position: 'LWR', depth_chart_order: 3 },
+    }
+    setup({ playersMap })
+    const backups = () => screen.getByTestId('dc-slot-QB').querySelectorAll('[data-testid^="dc-backup-"]')
+    const more = () => screen.getByTestId('dc-more-QB')
+    expect(backups()).toHaveLength(2)
+    expect(more().textContent).toBe('+2 more')
+    expect(more()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('dc-more-LWR')).toBeNull()
+    fireEvent.click(more())
+    expect(backups()).toHaveLength(4)
+    expect(more().textContent).toBe('Show fewer')
+    expect(more()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByTestId('dc-unit-defense'))
+    fireEvent.click(screen.getByTestId('dc-unit-offense'))
+    expect(backups()).toHaveLength(2)
+    expect(more().textContent).toBe('+2 more')
   })
 })

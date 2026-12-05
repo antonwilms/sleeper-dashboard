@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DegradedBlock } from '../dp/DegradedBlock'
 import { DefinitionPopover } from '../dp/DefinitionPopover'
 import { OffenceFormation } from './OffenceFormation'
@@ -11,7 +11,7 @@ import {
 } from '../../utils/depthChartStats'
 import { injuryShort } from '../../utils/injuryStatus'
 import { buildLineRanks, lineRankFor } from '../../utils/olineRank'
-import { MICRO_CHIP, MICRO_LABEL } from '../dp/typeScale'
+import { MICRO_LABEL } from '../dp/typeScale'
 
 // Depth chart, shared by the team page (`/teams/:abbr?view=depth`) and the pop-up's Team tab. Two
 // titled blocks: the usage list (teams/UsageSplit.jsx, shown under every unit) above the depth chart.
@@ -20,8 +20,8 @@ import { MICRO_CHIP, MICRO_LABEL } from '../dp/typeScale'
 // (teams/OffenceFormation.jsx); defence and special teams keep fixed-width slot cards.
 // Sleeper's slot code is the slot; OL comes from nflverse/oline
 // (CR-35). On the cards the fantasy layer (owner, "Your team", injury chip, click → pop-up) is keyed
-// on the SLOT code, never on position. Under the formation, skill players with no depth slot are
-// listed by name. View-only: nothing here feeds projection/scoring.
+// on the SLOT code, never on position. Skill players with no depth slot show as dimmed tiles under
+// the formation. View-only: nothing here feeds projection/scoring.
 
 const CARD = 'w-[150px] bg-dp-card border border-dp-border rounded-[10px] p-[10px]'
 const ROW = 'flex flex-wrap justify-center gap-[10px]'
@@ -129,9 +129,9 @@ export function DepthChart({
     [window, careerStats, currentSeasonTotals, playersMap, gameLogsByYear]
   )
   const facts = useMemo(() => buildStarterFacts({
-    ids: FORMATION_FANTASY_SLOTS.flatMap(code => (chart.slots[code] ?? []).map(e => e.id)),
+    ids: [...FORMATION_FANTASY_SLOTS.flatMap(code => (chart.slots[code] ?? []).map(e => e.id)), ...offChart.map(e => e.id)],
     lines, windowStats, playersMap, playerRows,
-  }), [chart, lines, windowStats, playersMap, playerRows])
+  }), [chart, offChart, lines, windowStats, playersMap, playerRows])
 
   const lineRanks = useMemo(
     () => buildLineRanks({ window, careerStats, currentSeasonTotals }),
@@ -251,8 +251,8 @@ export function DepthChart({
                 myTeamName={myTeamName}
                 subjectId={subjectId}
                 onOpen={onOpenPlayerDetail}
+                injured={offChart}
               />
-              {offChart.length > 0 && <OffChartLine entries={offChart} onOpen={onOpenPlayerDetail} />}
               {(offenceOther.length > 0 || olOther.length > 0) && <div className={ROW}>{offenceOther}{olOther}</div>}
             </>
           )}
@@ -272,38 +272,6 @@ export function DepthChart({
         </div>
       </section>
     </div>
-  )
-}
-
-function OffChartLine({ entries, onOpen }) {
-  return (
-    <p data-testid="dc-offchart" className="text-xs text-dp-muted">
-      Injured:{' '}
-      {entries.map((e, i) => {
-        const short = injuryShort(e.injuryStatus)
-        return (
-          <Fragment key={e.id}>
-            {i > 0 && ', '}
-            <button
-              type="button"
-              data-testid={`dc-offchart-${e.id}`}
-              onClick={() => onOpen?.(e.id)}
-              className="text-dp-text-2 hover:underline"
-            >
-              {e.name}
-            </button>
-            <span className={`${MICRO_CHIP}`}> {e.position}</span>
-            {short && (
-              <span
-                data-testid={`dc-offchart-injury-${e.id}`}
-                title={e.injuryStatus + (e.injuryBodyPart ? ' · ' + e.injuryBodyPart : '')}
-                className="font-dp-mono text-xs text-dp-down-text ml-1"
-              >{short}</span>
-            )}
-          </Fragment>
-        )
-      })}
-    </p>
   )
 }
 

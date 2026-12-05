@@ -6,7 +6,7 @@ import { GLOSSARY } from '../../utils/metricGlossary'
 
 // The usage block above the depth chart (rendered only by teams/DepthChart.jsx): a ranked list of
 // players by games-played share of the team in the chart's window, with the window count where there
-// is one. The metric definition and the window sit in the title's popover. View-only.
+// is one and the games played. The metric definition and the window sit in the title's popover. View-only.
 
 // Literal class names: Tailwind scans source text, so these cannot be interpolated.
 const POSITION_COLOUR = { QB: 'bg-dp-pos-qb', RB: 'bg-dp-pos-rb', WR: 'bg-dp-pos-wr', TE: 'bg-dp-pos-te' }
@@ -66,8 +66,8 @@ export function UsageSplit({ windowStats, playersMap, abbr, window, subjectId = 
                     style={{ width: `${(p.share / split.named[0].share) * 100}%` }}
                   />
                 </div>
-                <span data-testid={`dc-usage-value-${p.id}`} className="w-24 shrink-0 text-right font-dp-mono text-dp-muted">
-                  {pct(p.share)}{p.count != null && unit ? ` · ${p.count} ${unit}` : ''}
+                <span data-testid={`dc-usage-value-${p.id}`} className="min-w-32 whitespace-nowrap shrink-0 text-right font-dp-mono text-dp-muted">
+                  {pct(p.share)}{p.count != null && unit ? ` · ${p.count} ${unit}` : ''}{p.games != null ? ` · ${p.games} g` : ''}
                 </span>
               </li>
             ))}

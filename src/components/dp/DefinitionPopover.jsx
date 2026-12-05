@@ -81,8 +81,8 @@ export function DefinitionPopover({ term, scope, gloss, percentiles, band, span,
           ref={popoverRef}
           role="dialog"
           className={strategy === 'fixed'
-            ? 'fixed z-20 w-64 bg-dp-card border border-dp-border rounded-[12px] p-3 shadow-lg'
-            : 'absolute z-20 mt-1 w-64 bg-dp-card border border-dp-border rounded-[12px] p-3 shadow-lg'}
+            ? 'fixed z-20 w-64 font-normal bg-dp-card border border-dp-border rounded-[12px] p-3 shadow-lg'
+            : 'absolute z-20 mt-1 w-64 font-normal bg-dp-card border border-dp-border rounded-[12px] p-3 shadow-lg'}
         >
           <div className="text-dp-text font-semibold text-[12px]">
             {term}{scope && <span className="text-dp-muted font-normal"> · {scope}</span>}

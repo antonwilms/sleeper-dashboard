@@ -56,10 +56,17 @@ const context = {
 
 const openTab = id => fireEvent.click(screen.getByTestId(`body-tab-${id}`))
 const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+// Adds DAL players to the fixture's playersMap.
+const withPlayers = (extra) => ({
+  ...context,
+  playersMap: { ...playersMap, ...extra },
+  playerRows: [...playerRows, ...Object.values(extra).map(p => ({ ...playerRows[0], player_id: p.player_id, full_name: p.full_name }))],
+})
+const dalWr = (id, order, more = {}) => ({ [id]: { player_id: id, position: 'WR', full_name: `Receiver ${id}`, age: 25, years_exp: 2, team: 'DAL', depth_chart_position: 'LWR', depth_chart_order: order, ...more } })
 // Opens the Team tab, where the depth chart card is.
-const renderModal = (playerId) => {
+const renderModal = (playerId, value = context) => {
   const utils = render(
-    <MemoryRouter><ProfileDataContext.Provider value={context}>
+    <MemoryRouter><ProfileDataContext.Provider value={value}>
       <PlayerDetailModal playerId={playerId} myTeamName="My Team" />
     </ProfileDataContext.Provider></MemoryRouter>
   )
@@ -77,7 +84,8 @@ describe('PlayerDetailModal — depth chart (Team tab)', () => {
     expect(railRank).toBe('2')
     openTab('team')
     const points = liveSeasonLines(liveWeeklyRows.weeks, scoringSettings).wr1.points.toFixed(1)
-    expect(screen.getByTestId('dc-rank-wr1').textContent).toBe(`WR${railRank} · ${points} pts`)
+    expect(screen.getByTestId('dc-rank-wr1').textContent).toBe(`WR${railRank}`)
+    expect(screen.getByTestId('dc-points-wr1').textContent).toBe(`${points} pts`)
   })
 
   it('16: only the subject\'s card is ringed', () => {
@@ -92,6 +100,40 @@ describe('PlayerDetailModal — depth chart (Team tab)', () => {
     const others = [...container.querySelectorAll('[data-testid^="dc-card-"]')].filter(el => el !== ringed[0])
     expect(others.length).toBeGreaterThan(0)
     expect(others.filter(el => el.className.includes('ring-2'))).toEqual([])
+  })
+
+  it('N7: the subject is ringed as a backup tile and as an injured tile', () => {
+    const value = withPlayers({
+      ...dalWr('wrS', 2),
+      ...dalWr('wrI', null, { depth_chart_position: null, injury_status: 'IR' }),
+    })
+    for (const [id, testId] of [['wrS', 'dc-backup-wrS'], ['wrI', 'dc-injured-wrI']]) {
+      const { container } = renderModal(id, value)
+      const ringed = container.querySelectorAll('[data-subject="true"]')
+      expect(ringed).toHaveLength(1)
+      expect(ringed[0]).toBe(screen.getByTestId(testId))
+      expect(ringed[0].className).toContain('ring-2')
+      cleanup()
+    }
+  })
+
+  it('N7: a subject hidden behind the expander opens his slot; the starter does not', () => {
+    const value = withPlayers({ ...dalWr('wrS', 2), ...dalWr('wr3', 3), ...dalWr('wr4', 4) })
+    renderModal('wr4', value)
+    expect(screen.getByTestId('dc-more-LWR')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('dc-backup-wr4')).toHaveAttribute('data-subject', 'true')
+    expect(screen.getByTestId('dc-backup-wr4').className).toContain('ring-2')
+    cleanup()
+    renderModal('wr1', value)
+    expect(screen.getByTestId('dc-more-LWR')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('dc-backup-wr4')).toBeNull()
+  })
+
+  it('N8: the pop-up\'s Team tab renders the backup tiles', () => {
+    renderModal('wr1', withPlayers(dalWr('wrS', 2)))
+    const tile = within(screen.getByTestId('body-panel-team')).getByTestId('dc-backup-wrS')
+    expect(within(tile).getByTestId('dc-points-wrS')).toBeInTheDocument()
+    expect(within(tile).getByTestId('dc-owner-wrS').textContent).toBe('Free agent')
   })
 
   it('17: the depth chart sits above Environment on the Team tab', () => {

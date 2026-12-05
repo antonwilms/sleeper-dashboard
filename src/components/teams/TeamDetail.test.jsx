@@ -281,6 +281,14 @@ describe('TeamDetail — Depth chart tab', () => {
     expect(screen.getByText(/NEVER AVAILABLE/i)).toBeInTheDocument()
   })
 
+  it('N9: the team page\'s depth view renders backup tiles', () => {
+    const q2 = { team: 'KC', position: 'QB', full_name: 'Second Back', depth_chart_position: 'QB', depth_chart_order: 2 }
+    renderAt('/teams/KC?view=depth', { playersMap: { ...playersMap, q2 }, loaded: false, teamContextByYear: {} })
+    expect(screen.getByTestId('dc-card-q')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-backup-q2')).toBeInTheDocument()
+    expect(screen.getByTestId('dc-depth-q2').textContent).toBe('#2')
+  })
+
   it('20: no param keeps the overview; the Depth chart tab links to ?view=depth', () => {
     renderAt('/teams/KC', { playersMap, loaded: false, teamContextByYear: {} })
     expect(screen.getByText(/loading in background/i)).toBeInTheDocument()

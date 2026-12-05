@@ -55,6 +55,7 @@ export function buildStarterFacts({ ids, lines, windowStats, playersMap, playerR
 }
 
 // `count` is the window total shown beside the share (a WINDOW_TOTAL_KEYS key), `unit` its suffix.
+// Each row also carries `games`, the window's games played.
 // Fantasy points has none: windowStats.fp reads 0 for a row with no finite fantasyPoints.
 export const USAGE_SPLIT_METRICS = [
   { id: 'tgtShare', label: 'Targets', count: 'rec_tgt', unit: 'tgt' },
@@ -79,7 +80,9 @@ export function buildUsageSplit({ windowStats, playersMap, abbr, metric }) {
     // The player's window total: matches the share's numerator except for weeks whose team is unresolved.
     const total = countKey ? stats.totals?.[countKey] : null
     const count = Number.isFinite(total) ? total : null
-    candidates.push({ id, name: info.last_name ?? info.full_name ?? id, position: info.position ?? null, share, count })
+    // `gp` (not basisGp): games over the same season rows `totals` sums, so it is the count's basis.
+    const games = Number.isFinite(stats?.gp) ? stats.gp : null
+    candidates.push({ id, name: info.last_name ?? info.full_name ?? id, position: info.position ?? null, share, count, games })
   }
   candidates.sort((a, b) => b.share - a.share || String(a.id).localeCompare(String(b.id)))
   const named = candidates.filter(c => c.share >= USAGE_SPLIT_MIN_SHARE).slice(0, USAGE_SPLIT_MAX_NAMED)

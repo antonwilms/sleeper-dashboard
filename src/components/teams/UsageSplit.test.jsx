@@ -104,3 +104,19 @@ describe('UsageSplit', () => {
     expect(onOpen).toHaveBeenCalledWith('top')
   })
 })
+
+describe('UsageSplit — games played', () => {
+  it('N12: values end with the games played, fantasy points too; a row without gp shows none', () => {
+    const row = (gp, recTgt) => ({ usage: { tgtShare: 0.13, fpShare: 0.13 }, totals: { rec_tgt: recTgt }, gp })
+    const people = { ...playersMap, noG: { team: 'KC', position: 'TE', last_name: 'Gamma' } }
+    render(<UsageSplit windowStats={new Map([['wrA', row(6, 33)], ['rbB', row(7, 20)], ['noG', row(undefined, 10)]])}
+      playersMap={people} abbr="KC" window={window} />)
+    const value = id => screen.getByTestId(`dc-usage-value-${id}`).textContent
+    expect(value('wrA')).toBe('13% · 33 tgt · 6 g')
+    expect(value('rbB')).toBe('13% · 20 tgt · 7 g')
+    expect(value('noG')).toBe('13% · 10 tgt')
+    fireEvent.click(screen.getByTestId('dc-usage-tab-fpShare'))
+    expect(value('wrA')).toBe('13% · 6 g')
+    expect(value('noG')).toBe('13%')
+  })
+})
