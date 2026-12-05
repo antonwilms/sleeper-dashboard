@@ -197,3 +197,5 @@ Review: implementation-reviewer, depth light, 1 round, 0 flags (one SCOPE note).
 - Open (for slice B, not changed): popover panel text renders semibold, inherited from the title div wrapping `DefinitionPopover`; games-played shares vs window-total counts can look out of order (Shaheed 13% · 33 tgt above Kupp 13% · 40 tgt) — by design (D7).
 
 Checks re-run by Session 1 at `aad6e40`: `npm test` 4008/4008 · `npm run lint` 0 problems · build clean except the >500 kB chunk warning present at base (Session 2). PROVISIONAL inventory unchanged (two `heuristic` tags moved within `UsageSplit.jsx`). No cross-repo entry, no backlog lines.
+
+Signed off by Anton 2026-12-05
