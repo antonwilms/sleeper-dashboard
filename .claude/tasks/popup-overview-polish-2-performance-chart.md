@@ -332,3 +332,39 @@ plan-reviewer (light, sonnet), 2026-12-05. One flag:
 The reviewer had no search tool. Session 1 stood in for it and grepped `perf-strip-caption|BAND_FILL|perf-rank|perf-chart|fill-dp-up|\.top12\b` over `src` and `docs` at `c51c817`. Every hit is covered by the plan, or is out of scope: `strip.top12` at `overviewPerformance.test.js:133`, and the unrelated `QB_ROOKIE_STARTER_PPG.top12`. `grep -rn "PROVISIONAL(" src/ | wc -l` = 69.
 
 Approved by Anton 2026-12-05.
+
+## Verification
+
+Session 2 diff: `3d78d59..c10cf9a` (commit `c10cf9a`).
+- Behavioural deviations: none.
+- Cosmetic deviation: the `tierScale.js` header comment was re-wrapped.
+- Red steps: tests 1–12 were each seen failing with the task file's named mutation, then reverted. No substitutes were used.
+
+**implementation-reviewer** (light, sonnet), 2026-12-05, read the diff: **no flags**.
+- All 10 changed paths are on the Files list.
+- DC1–DC6 match, including the constants, the draw order, the `seasonTitle` format and the tag wording.
+- Tests 1–12 assert what the task file specifies, and none was loosened. Test 5 uses `perf-col-s2026`.
+- Tests 8 and 9 guard the two copied definitions (`TIER_FILL` against `TIER_BAR`, `TIER_INK` against `TIER_TEXT`).
+- The docs edits are as specified.
+- Type floor: every SVG `fontSize` is 13.
+
+Fix pass: none needed.
+
+Session 1 re-ran the checks at `c10cf9a`:
+- `npm test`: 223 files, 4002 tests passed.
+- `npm run lint`: 0 problems.
+- `npm run build`: clean apart from the chunk-size warning already present at base.
+- `PROVISIONAL(` count: 69.
+
+Smoke (Session 2, in season, week 13, at 1280×900 and 1600×1000; the server was stopped afterwards):
+- **Kamara:** five seasons plus the live column. Both axes start at 0, the bars sit behind the line, the RB1/RB2/RB3 labels show, and the ranks appear in all three tier colours.
+- **Mundt (backup TE):** the 0 baseline and the TE1–TE3 labels are readable.
+- **Card head and Usage:** there is no strip caption and the legend appears once. The Usage ranks and shading are on the tier scale, with no `dp-up` in the Performance or Usage cards.
+- **2xl layout:** the chart and strip sit side by side with no overflow.
+- **Console:** no errors.
+
+Open items for Anton:
+- **Gibbs:** only the RB1 band is labelled. His 30.5 PPG stretches the axis to 40, so the RB2 and RB3 bands fall under the 16-unit label rule. This is planned behaviour, but it is a judgement call.
+- **Hover tooltip:** the `<title>` text was confirmed in the DOM, but the native tooltip was not seen on screen.
+- **Off-season view:** not smoked.
+- **Remaining sky blue:** other `dp-up` uses in the pop-up remain (Out of scope, first bullet).
