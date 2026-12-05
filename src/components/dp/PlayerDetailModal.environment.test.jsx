@@ -9,6 +9,8 @@ import { render, screen, cleanup, within, fireEvent } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { ProfileDataContext } from '../../context/ProfileDataContext'
 import { PlayerDetailModal } from './PlayerDetailModal'
+import { VOLUME_NOTE } from '../../utils/teamSnapshot'
+import { SERIES_METRIC_META } from '../../utils/environment'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
@@ -152,19 +154,18 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
 
   it('pace ranks a fast team correctly — lower seconds ranks better, not worse', () => {
     renderModal('wrTrd')
-    const paceLabel = within(screen.getByTestId('body-panel-team')).getByText('Pace')
-    // Walk up to the row (label -> popover trigger button -> popover wrapper span -> row flex container).
-    const paceRow = paceLabel.closest('button').parentElement.parentElement
     // DEN is fastest (lowest seconds/gap) among 3 teams in 2025 → must rank 1st, not 3rd (worst).
-    expect(within(paceRow).getByText('1st')).toHaveAttribute('title', '1st of 3')
+    const rank = within(screen.getByTestId('body-panel-team')).getByTestId('env-rank-pace')
+    expect(rank).toHaveTextContent(/^1st$/)
+    expect(rank.getAttribute('title').startsWith('1st of 3')).toBe(true)
   })
 
   it('success rate ranks the SAME team worst, proving pace\'s rank direction is computed independently, not a coincidence', () => {
     renderModal('wrTrd')
-    const successLabel = within(screen.getByTestId('body-panel-team')).getByText('Success rate')
-    const successRow = successLabel.closest('button').parentElement.parentElement
     // DEN has the lowest successes/successPlays among the 3 teams → 3rd of 3, the opposite of its pace rank.
-    expect(within(successRow).getByText('3rd')).toHaveAttribute('title', '3rd of 3')
+    const rank = within(screen.getByTestId('body-panel-team')).getByTestId('env-rank-successRate')
+    expect(rank).toHaveTextContent(/^3rd$/)
+    expect(rank.getAttribute('title').startsWith('3rd of 3')).toBe(true)
   })
 
   it('display-only wording lives in the title popover', () => {
@@ -178,10 +179,11 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
     expect(dialog).toContain('Never feeds projection or dynasty score')
   })
 
-  it('def EPA allowed shows a direction note for a negative value (good defense, bad for player volume)', () => {
+  it('def EPA allowed carries its volume note in the rank tooltip, not as visible text', () => {
     renderModal('wrTrd')
-    const env = within(screen.getByTestId('body-panel-team'))
-    expect(env.getByText(/defense playing well/)).toBeInTheDocument()
+    const panel = screen.getByTestId('body-panel-team')
+    expect(within(panel).getByTestId('env-rank-defEpaPerPlay').getAttribute('title')).toContain(VOLUME_NOTE.defEpaPerPlay)
+    expect(panel.textContent).not.toContain('fewer shootouts')
   })
 
   it('a player whose team never resolves in the loaded window renders a whole-section DegradedBlock, not five void bars', () => {
@@ -189,6 +191,7 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
     expect(screen.getAllByText('Environment').length).toBeGreaterThan(0)
     const env = within(screen.getByTestId('body-panel-team'))
     expect(env.getByText(/No seasons in the last/)).toBeInTheDocument()
+    expect(env.queryByTestId('env-header')).toBeNull()
   })
 
   it('the red-zone share row (4b\'s deferred row) appears for a WR, with a zero-denominator season rendering "—"', () => {
@@ -202,5 +205,71 @@ describe('PlayerDetailModal — Environment (dp-v2 Slice 4c)', () => {
     // Smoke: rendering must not throw even though 2022's teamContextByYear key is entirely absent
     // while the player has a real careerStats record that year.
     expect(() => renderModal('wrTrd')).not.toThrow()
+  })
+})
+
+// Team-tab polish slice C — the snapshot shows the live season (dataSeason + 1) when its load is
+// complete, reading the player's CURRENT Sleeper team.
+function game26({ passPlays, points }) {
+  const base = game('X', { passPlays, pointsScored: points })
+  return { ...base, def: { ...base.def, pointsAllowed: 21 } }
+}
+const pack2026 = {
+  complete: true,
+  teams: {
+    DEN: { games: [game26({ passPlays: 36, points: 24 })] },
+    NYJ: { games: [game26({ passPlays: 24, points: 17 })] },
+    LA: { games: [game26({ passPlays: 42, points: 31 })] },
+  },
+}
+const inSeason = { season: '2026', season_type: 'regular', week: 10 }
+const live = (overrides = {}) => ({
+  nflState: inSeason, teamContextByYear: { ...teamContextByYear, 2026: pack2026 }, ...overrides,
+})
+const withTeam = team => ({ playersMap: { ...playersMap, wrTrd: { ...playersMap.wrTrd, team } } })
+const header = () => screen.getByTestId('env-header').textContent
+const value = id => screen.getByTestId(`env-value-${id}`).textContent
+const proe2026Den = SERIES_METRIC_META.proe.format(36 / 60 - 28 / 60)
+const proe2025Den = SERIES_METRIC_META.proe.format(30 / 60 - 28 / 60)
+
+describe('PlayerDetailModal — Environment snapshot season and team (slice C)', () => {
+  it('N1: shows the live season when its load is complete', () => {
+    renderModal('wrTrd', live())
+    expect(header()).toBe('DEN · 2026 so far')
+    expect(value('proe')).toBe(proe2026Den)
+    expect(proe2026Den).not.toBe(proe2025Den)
+  })
+
+  it('N1: an incomplete or absent live load falls back to the newest completed season', () => {
+    renderModal('wrTrd', live({ teamContextByYear: { ...teamContextByYear, 2026: { complete: false, teams: {} } } }))
+    expect(header()).toBe('DEN · 2025')
+    expect(value('proe')).toBe(proe2025Den)
+    cleanup()
+    renderModal('wrTrd', live({ teamContextByYear }))
+    expect(header()).toBe('DEN · 2025')
+    expect(value('proe')).toBe(proe2025Den)
+  })
+
+  it('N1: pre-rollover — the loaded dataSeason + 1 pack shows, without "so far"', () => {
+    renderModal('wrTrd', live({ nflState: { season: '2027', season_type: 'off' } }))
+    expect(header()).toBe('DEN · 2026')
+    expect(value('proe')).toBe(proe2026Den)
+  })
+
+  it('N2: a player who changed teams shows his current team', () => {
+    renderModal('wrTrd', live(withTeam('NYJ')))
+    expect(header()).toBe('NYJ · 2026 so far')
+    expect(value('pointsPerGame')).toBe('17.0')
+  })
+
+  it('N3: Sleeper LAR maps to the teamcontext key LA and is labelled LAR', () => {
+    renderModal('wrTrd', live(withTeam('LAR')))
+    expect(header()).toBe('LAR · 2026 so far')
+    expect(value('pointsPerGame')).toBe('31.0')
+  })
+
+  it('N4: a free agent falls back to the newest completed season', () => {
+    renderModal('wrTrd', live(withTeam('FA')))
+    expect(header()).toBe('DEN · 2025')
   })
 })

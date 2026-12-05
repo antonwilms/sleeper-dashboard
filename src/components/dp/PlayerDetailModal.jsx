@@ -859,19 +859,14 @@ export function PlayerDetailModal({
           </div>
           <div className="px-7 pb-6">
             <div className="bg-dp-card border border-dp-border rounded-[12px] px-5 py-[18px]">
-              <div data-testid="env-title" className="text-[13px] font-semibold text-dp-text mb-3.5">
-                <DefinitionPopover
-                  term="Environment"
-                  scope="Display only"
-                  gloss="Never feeds projection or dynasty score — league context, regular season only, components recomputed per season."
-                  strategy="fixed"
-                >Environment</DefinitionPopover>
-              </div>
               <EnvironmentSection
                 careerStats={careerStats}
                 teamContextByYear={teamContextByYear}
                 playerId={playerId}
                 envAxisSeasons={envAxisSeasons}
+                phaseLiveSeason={phase?.liveSeason ?? null}
+                phaseLiveSeasonComplete={phase?.liveSeasonComplete === true}
+                currentTeam={player.team}
               />
             </div>
           </div>

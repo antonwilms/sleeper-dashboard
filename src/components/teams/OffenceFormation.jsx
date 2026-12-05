@@ -304,8 +304,9 @@ export function OffenceFormation({
     <div className="bg-dp-card-quiet border border-dp-border rounded-[12px] p-3">
       <div data-testid="dc-formation" className="dc-formation relative dpwide:overflow-x-auto dpwide:-m-0.5 dpwide:p-0.5">
         {/* The 2px padding (cancelled by the margin) keeps the subject's ring inside the scroll box.
-            Line of scrimmage, through the linemen's photos: 22px below the cards' top, plus that padding. */}
-        <div aria-hidden="true" className="hidden dpwide:block absolute left-0 right-0 top-[24px] border-t border-dashed border-dp-border-raised pointer-events-none" />
+            Line of scrimmage at photo height (22px below the cards' top, plus that padding), running behind the
+            OL block: its row is filled with the formation ground, so the line never shows between the linemen. */}
+        <div data-testid="dc-scrimmage" aria-hidden="true" className="hidden dpwide:block absolute left-0 right-0 top-[24px] border-t border-dashed border-dp-border-raised pointer-events-none" />
         {SLOT_AREAS.map(([code, area]) => (
           <SlotBlock
             key={code}
@@ -322,7 +323,7 @@ export function OffenceFormation({
         ))}
         <div style={{ gridArea: 'ol' }} className="relative z-10 min-w-0 dpwide:max-w-[384px]">
           {olStatus ?? (
-            <div className="flex flex-wrap justify-center gap-1.5 dpwide:flex-nowrap">
+            <div data-testid="dc-ol-row" className="flex flex-wrap justify-center gap-1.5 dpwide:flex-nowrap dpwide:bg-dp-card-quiet">
               {OL_SLOTS.map(s => <OlBlock key={s} slot={s} entry={ol?.slots[s]?.[0] ?? null} onOpen={onOpen} />)}
             </div>
           )}

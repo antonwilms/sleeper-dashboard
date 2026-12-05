@@ -4,6 +4,7 @@ import { MARKET_METRICS, METRIC_BY_ID } from '../utils/marketMetrics'
 import { FACT_VIEWS, factColumns } from '../components/market/factViews'
 import { METRIC_META } from '../utils/usageEfficiency'
 import { SERIES_METRICS } from '../utils/environment'
+import { SNAPSHOT_GROUPS } from '../utils/teamSnapshot'
 import { GAME_LOG_COLUMNS } from '../utils/gameLog'
 import { LIVE_GAME_LOG_COLUMNS } from '../utils/liveSeasonLog'
 
@@ -158,6 +159,7 @@ describe('metricGlossary', () => {
     for (const m of MARKET_METRICS) ids.add(m.id)
     for (const meta of Object.values(METRIC_META)) ids.add(meta.glossaryId)
     for (const id of SERIES_METRICS) ids.add(id)
+    for (const g of SNAPSHOT_GROUPS) for (const id of g.metrics) ids.add(id)
     for (const cols of Object.values(GAME_LOG_COLUMNS)) for (const c of cols) ids.add(c.glossaryId)
     for (const id of Object.values(TILE_GLOSSARY_IDS)) ids.add(id)
     for (const id of ids) {
@@ -215,6 +217,16 @@ describe('metricGlossary', () => {
         expect(GAME_LOG_COLUMNS[pos].map(c => c.label), pos).toEqual(swap('AVG DP')(labels))
       }
     })
+  })
+
+  it('the Team-tab snapshot labels are pinned', () => {
+    const pins = {
+      epaPerPlay: 'EPA per play', passEpaPerPlay: 'Pass EPA per play', rushEpaPerPlay: 'Rush EPA per play',
+      playsPerGame: 'Plays per game', pointsPerGame: 'Points per game',
+      pointsAllowedPerGame: 'Points allowed per game', marginPerGame: 'Margin per game',
+      rzTripsPerGame: 'Red-zone trips per game', defEpaPerPlay: 'Defense EPA allowed',
+    }
+    for (const [id, label] of Object.entries(pins)) expect(GLOSSARY[id]?.label, id).toBe(label)
   })
 
   it('8. headerLabel and glossaryTooltip throw on an unknown id', () => {

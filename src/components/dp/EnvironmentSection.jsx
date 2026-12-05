@@ -1,138 +1,120 @@
 import { useMemo } from 'react'
-import { SeriesBars } from './SeriesBars'
 import { DefinitionPopover } from './DefinitionPopover'
 import { DegradedBlock } from './DegradedBlock'
-import { getTeamSeasonRows } from '../../api/teamContext'
+import { TeamLogo } from './SleeperImages'
+import { MICRO_LABEL, RANK_TEXT } from './typeScale'
+import { TIER_TEXT } from './tierScale'
+import { finishBand } from '../../utils/overviewPerformance'
+import { GLOSSARY } from '../../utils/metricGlossary'
+import { ordinal } from '../../utils/environment'
 import { resolvePlayerTeam } from '../../utils/playerTeam'
-import { computeTeamSeasonMetrics, computeLeagueStanding, ordinal, SERIES_METRICS, SERIES_METRIC_META } from '../../utils/environment'
+import { denormalizeTeamForSchedule } from '../../utils/nflStats'
+import {
+  pickSnapshotSeason, buildTeamSnapshot, SNAPSHOT_FORMAT, VOLUME_NOTE, NEUTRAL_RANK,
+} from '../../utils/teamSnapshot'
 
-function fmtEpa(v) {
-  return v != null ? `${v >= 0 ? '+' : ''}${v.toFixed(3)}` : '—'
+// The pop-up Team tab's Environment card: a "this team, this season" snapshot. One season — the live
+// one when its teamcontext load is complete, else the newest completed season (pickSnapshotSeason) —
+// as grouped stat tiles, each a value and a league rank. Values and ranks come from the same helpers
+// as the Overview heatmap (teamSnapshot.js). The season trend lives on the Overview, not here.
+const COLUMNS = [['passing', 'rushing', 'redZone'], ['offense', 'gameScript']]
+
+function Tile({ tile }) {
+  const { id, value, rank, n, median } = tile
+  const label = GLOSSARY[id].label
+  const note = VOLUME_NOTE[id]
+  const tip = rank == null ? undefined
+    : `${ordinal(rank)} of ${n} · league median ${SNAPSHOT_FORMAT[id](median)}${note ? ` · ${note}` : ''}`
+  return (
+    <div data-testid={`env-tile-${id}`} className="rounded-[10px] border border-dp-border-raised bg-dp-chip px-3 py-2 min-w-0">
+      <div className="text-xs text-dp-text-2 leading-snug [&_button]:text-left">
+        <DefinitionPopover term={label} gloss={GLOSSARY[id].definition} strategy="fixed">{label}</DefinitionPopover>
+      </div>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span data-testid={`env-value-${id}`} className="font-dp-mono text-[17px] font-semibold text-dp-text leading-none">
+          {value != null ? SNAPSHOT_FORMAT[id](value) : '—'}
+        </span>
+        {rank != null && (
+          <span
+            data-testid={`env-rank-${id}`}
+            title={tip}
+            className={`font-dp-mono ${RANK_TEXT} font-semibold ${NEUTRAL_RANK.has(id) ? 'text-dp-text-2' : TIER_TEXT[finishBand(rank)]}`}
+          >
+            {ordinal(rank)}
+          </span>
+        )}
+      </div>
+    </div>
+  )
 }
 
-// dp-v2 Slice 4c. First rendering consumer of teamcontext (CR-10). Uses its OWN axis — the
-// loaded league window (`envAxisSeasons`, computed once in PlayerDetailModal.jsx from the same
-// careerStats keys App.jsx's loader effect windows on) — not 4b's player axis
-// (careerHistory.slice(-5), the player's last five seasons WITH DATA): for an older player those
-// sets are disjoint and every bar would be void (task file §4.3). Reuses 4b's alignment
-// MECHANICS (project onto a shared axis, null for gaps), not its axis.
-// The per-season "Team by season" line was removed: envAxisSeasons is the league window, so it showed
-// pre-career seasons as `—`. Do not reuse envAxisSeasons for a per-season team display — it is not the
-// player's seasons.
-export function EnvironmentSection({ careerStats, teamContextByYear, playerId, envAxisSeasons }) {
-  const teamsPerSeason = useMemo(
-    () => envAxisSeasons.map(season => resolvePlayerTeam({ careerStats }, playerId, season)),
-    [envAxisSeasons, careerStats, playerId]
+export function EnvironmentSection({
+  careerStats, teamContextByYear, playerId, envAxisSeasons, phaseLiveSeason, phaseLiveSeasonComplete, currentTeam,
+}) {
+  const pick = useMemo(
+    () => pickSnapshotSeason({ careerStats, teamContextByYear, playerId, envAxisSeasons, currentTeam }),
+    [careerStats, teamContextByYear, playerId, envAxisSeasons, currentTeam]
   )
-  const hasAnySeason = teamsPerSeason.some(t => t != null)
+  const snapshot = useMemo(
+    () => (pick ? buildTeamSnapshot({ loaded: teamContextByYear[pick.season], team: pick.team }) : null),
+    [pick, teamContextByYear]
+  )
 
-  // One computation per season (not per metric) — every SERIES_METRICS id reads the same
-  // REG-summed team-season object.
-  const metricsPerSeason = useMemo(() => envAxisSeasons.map((season, i) => {
-    const team = teamsPerSeason[i]
-    if (!team) return null
-    const loaded = teamContextByYear?.[season]
-    if (!loaded?.complete) return null
-    const games = getTeamSeasonRows(loaded, team)
-    if (!games) return null
-    return computeTeamSeasonMetrics(games)
-  }), [envAxisSeasons, teamsPerSeason, teamContextByYear])
+  const code = pick ? denormalizeTeamForSchedule(pick.team) : null
+  const seasonLabel = pick && (pick.live && pick.season === phaseLiveSeason && !phaseLiveSeasonComplete
+    ? `${pick.season} so far` : String(pick.season))
 
-  if (!hasAnySeason) {
+  const title = (
+    <div data-testid="env-title" className="text-[13px] font-semibold text-dp-text mb-3.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <DefinitionPopover
+        term="Environment"
+        scope="Display only"
+        gloss="Never feeds projection or dynasty score — league context, regular season only, components recomputed per season."
+        strategy="fixed"
+      >Environment</DefinitionPopover>
+      {pick && (
+        <span data-testid="env-header" className="inline-flex items-center gap-1.5 font-normal text-dp-text-2">
+          <TeamLogo team={code} size={16} />{code} · {seasonLabel}
+        </span>
+      )}
+    </div>
+  )
+
+  if (!pick) {
+    const hasAnySeason = envAxisSeasons.some(season => resolvePlayerTeam({ careerStats }, playerId, season) != null)
     return (
-      <DegradedBlock kind="not-yet-accruing">
-        No seasons in the last {envAxisSeasons.length || 5} loaded league seasons
-        {envAxisSeasons.length > 0 && ` (${envAxisSeasons[0]}–${envAxisSeasons[envAxisSeasons.length - 1]})`} for this player.
-      </DegradedBlock>
+      <div>
+        {title}
+        <DegradedBlock kind="not-yet-accruing">
+          {hasAnySeason ? 'No complete team data loaded for his seasons.' : (
+            <>
+              No seasons in the last {envAxisSeasons.length || 5} loaded league seasons
+              {envAxisSeasons.length > 0 && ` (${envAxisSeasons[0]}–${envAxisSeasons[envAxisSeasons.length - 1]})`} for this player.
+            </>
+          )}
+        </DegradedBlock>
+      </div>
     )
   }
 
-  const rows = SERIES_METRICS.map(id => {
-    const values = metricsPerSeason.map(m => (m ? m[id] ?? null : null))
-    let latest = null
-    for (let i = values.length - 1; i >= 0; i--) {
-      if (values[i] != null) { latest = { value: values[i], season: envAxisSeasons[i], team: teamsPerSeason[i] }; break }
-    }
-    let standing = { median: null, rank: null, n: null }
-    if (latest) {
-      const loaded = teamContextByYear?.[latest.season]
-      if (loaded?.complete) standing = computeLeagueStanding(loaded, id, latest.team)
-    }
-    return { id, meta: SERIES_METRIC_META[id], values, latest, ...standing }
-  })
-
-  // Splits block (§4.4) — current season only: the newest season with a resolved team AND
-  // loaded data, searched the same way each series row finds its own latest.
-  let splitsIdx = -1
-  for (let i = metricsPerSeason.length - 1; i >= 0; i--) {
-    if (metricsPerSeason[i]) { splitsIdx = i; break }
-  }
-  const splits = splitsIdx >= 0 ? metricsPerSeason[splitsIdx] : null
-  const splitsSeason = splitsIdx >= 0 ? envAxisSeasons[splitsIdx] : null
-  const splitsTeam = splitsIdx >= 0 ? teamsPerSeason[splitsIdx] : null
-
+  const byId = Object.fromEntries(snapshot.groups.map(g => [g.id, g]))
   return (
     <div>
-      <div className="flex flex-col gap-4 mb-6">
-        {rows.map(row => (
-          <div key={row.id} className="flex items-center gap-3">
-            <DefinitionPopover term={row.meta.label} gloss={row.meta.note} field={row.meta.field}>
-              <span className="text-xs text-dp-text-2 w-[128px] inline-block truncate text-left">{row.meta.label}</span>
-            </DefinitionPopover>
-            <div className="flex-1 min-w-0">
-              <SeriesBars values={row.values} mode={row.meta.mode} domain={row.meta.domain ?? undefined} height={26} barWidth={10} gap={3} />
-            </div>
-            <span className="font-dp-mono text-xs text-dp-text w-[56px] text-right shrink-0">
-              {row.latest ? row.meta.format(row.latest.value) : '—'}
-            </span>
-            <span className="font-dp-mono text-xs text-dp-muted w-[56px] text-right shrink-0" title="League median (same season)">
-              {row.median != null ? row.meta.format(row.median) : '—'}
-            </span>
-            <span
-              className="font-dp-mono text-xs text-dp-text-3 w-[72px] text-right shrink-0"
-              title={row.rank != null && row.n != null ? `${ordinal(row.rank)} of ${row.n}` : undefined}
-            >
-              {row.rank != null && row.n != null ? ordinal(row.rank) : '—'}
-            </span>
+      {title}
+      <div data-testid="env-groups" className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+        {COLUMNS.map(ids => (
+          <div key={ids.join()} className="flex flex-col gap-4">
+            {ids.map(id => (
+              <section key={id} data-testid={`env-group-${id}`}>
+                <div className={`${MICRO_LABEL} text-dp-muted mb-1.5`}>{byId[id].label}</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {byId[id].tiles.map(t => <Tile key={t.id} tile={t} />)}
+                </div>
+              </section>
+            ))}
           </div>
         ))}
       </div>
-
-      {splits && (
-        <div>
-          <div className="text-xs font-semibold text-dp-text-3 mb-2">
-            Splits — {splitsSeason} {splitsTeam}, current season only
-          </div>
-          <div className="flex flex-col gap-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-dp-muted">Off EPA / play</span>
-              <span className="font-dp-mono text-dp-text">
-                {fmtEpa(splits.epaPerPlay)}
-                <span className="text-dp-muted-2 ml-1.5">(pass {fmtEpa(splits.passEpaPerPlay)} · rush {fmtEpa(splits.rushEpaPerPlay)})</span>
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-dp-muted">Plays / game</span>
-              <span className="font-dp-mono text-dp-text">{splits.playsPerGame != null ? splits.playsPerGame.toFixed(1) : '—'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-dp-muted">Points / game</span>
-              <span className="font-dp-mono text-dp-text">{splits.pointsPerGame != null ? splits.pointsPerGame.toFixed(1) : '—'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-dp-muted">Own def · EPA allowed</span>
-              <span className="font-dp-mono text-dp-text">
-                {fmtEpa(splits.defEpaPerPlay)}
-                <span className="text-dp-muted-2 ml-1.5">
-                  {splits.defEpaPerPlay != null && (splits.defEpaPerPlay < 0
-                    ? '(negative = defense playing well — bad for the player\'s own volume)'
-                    : '(positive = defense allowing efficient offense)')}
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

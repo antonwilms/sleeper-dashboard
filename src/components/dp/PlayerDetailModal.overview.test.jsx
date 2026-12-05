@@ -222,15 +222,16 @@ describe('Environment (11)', () => {
       const cell = screen.getByTestId(`env-cell-${id}-2025`)
       return { id, text: cell.textContent, title: cell.getAttribute('title') }
     })
+    const ranks = Object.fromEntries(['proe', 'pace', 'successRate', 'rzTdRate'].map(id =>
+      [id, screen.getByTestId(`env-cell-${id}-2025`).getAttribute('data-rank')]))
     openTab('team')
     const team = within(screen.getByTestId('body-panel-team'))
     for (const { id, text, title } of cells) {
-      const label = { proe: 'PROE', pace: 'Pace', successRate: 'Success rate', rzTdRate: 'Red-zone TD rate' }[id]
-      const row = team.getByText(label).closest('button').parentElement.parentElement
-      const [valueCell, , standingCell] = [...row.children].slice(-3)
-      expect(text.split(' #')[0], id).toBe(valueCell.textContent)
-      expect(title, id).toBe(standingCell.getAttribute('title'))
-      expect(title, id).toBe(`${standingCell.textContent} of 4`)
+      expect(text.split(' #')[0], id).toBe(team.getByTestId(`env-value-${id}`).textContent)
+      const rank = team.getByTestId(`env-rank-${id}`)
+      expect(String(parseInt(rank.textContent, 10)), id).toBe(ranks[id])
+      expect(title, id).toBe(`${rank.textContent} of 4`)
+      expect(rank.getAttribute('title').startsWith(title), id).toBe(true)
     }
   })
 

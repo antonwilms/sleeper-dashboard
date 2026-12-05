@@ -147,11 +147,12 @@ function median(sortedAscending) {
  * REG-aggregated value (§4.2 — all 32 teams, the same loaded season as the value being ranked,
  * no extra fetch), the median, and `team`'s rank (1 = best; direction per LOWER_IS_BETTER).
  * @param {{teams:object}} loaded  loadTeamContext(year) result
- * @param {string} metricId  one of SERIES_METRICS
+ * @param {string} metricId  a computeTeamSeasonMetrics key
  * @param {string} team  era-accurate code to rank
+ * @param {{ lowerIsBetter?: boolean }} [opts]  overrides the LOWER_IS_BETTER direction for this call only
  * @returns {{ median: number|null, rank: number|null, n: number }}
  */
-export function computeLeagueStanding(loaded, metricId, team) {
+export function computeLeagueStanding(loaded, metricId, team, { lowerIsBetter } = {}) {
   const teams = loaded?.teams ?? {}
   const entries = Object.entries(teams)
     .map(([abbr, t]) => [abbr, computeTeamSeasonMetrics(t.games)[metricId]])
@@ -160,7 +161,7 @@ export function computeLeagueStanding(loaded, metricId, team) {
   if (entries.length === 0) return { median: null, rank: null, n: 0 }
 
   const values = entries.map(([, v]) => v).sort((a, b) => a - b)
-  const lowerBetter = LOWER_IS_BETTER.has(metricId)
+  const lowerBetter = lowerIsBetter ?? LOWER_IS_BETTER.has(metricId)
   const rankedDesc = [...entries].sort((a, b) => (lowerBetter ? a[1] - b[1] : b[1] - a[1]))
   const idx = rankedDesc.findIndex(([abbr]) => abbr === team)
 

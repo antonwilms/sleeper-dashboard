@@ -140,3 +140,11 @@ describe('OffenceFormation — tiles', () => {
     expect(screen.queryByTestId('dc-offchart')).toBeNull()
   })
 })
+
+describe('OffenceFormation — line of scrimmage (slice C)', () => {
+  it('the OL row masks the line with the formation ground', () => {
+    renderFormation()
+    expect(screen.getByTestId('dc-ol-row')).toHaveClass('dpwide:bg-dp-card-quiet')
+    expect(screen.getByTestId('dc-scrimmage')).toBeInTheDocument()
+  })
+})

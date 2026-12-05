@@ -407,3 +407,26 @@ describe('lastWeekMargin (M2a T2) — one game, latest REG week before this one,
     expect(lastWeekMargin(missing, 'KC', 3)).toEqual({ week: 2, margin: null })
   })
 })
+
+// Team-tab polish slice C — computeLeagueStanding's local direction override.
+describe('computeLeagueStanding lowerIsBetter override', () => {
+  const loaded = {
+    teams: Object.fromEntries([['HIGH', 12], ['MID', 0], ['LOW', -12]].map(([abbr, epaSum]) =>
+      [abbr, { games: [{ ...week({}), def: { epaSum, epaPlays: 60 } }] }])),
+  }
+
+  it('without the 4th argument ranks the highest defensive EPA 1st, as before', () => {
+    expect(computeLeagueStanding(loaded, 'defEpaPerPlay', 'HIGH').rank).toBe(1)
+    expect(computeLeagueStanding(loaded, 'defEpaPerPlay', 'LOW').rank).toBe(3)
+  })
+
+  it('with lowerIsBetter ranks the lowest 1st', () => {
+    expect(computeLeagueStanding(loaded, 'defEpaPerPlay', 'LOW', { lowerIsBetter: true }).rank).toBe(1)
+    expect(computeLeagueStanding(loaded, 'defEpaPerPlay', 'HIGH', { lowerIsBetter: true }).rank).toBe(3)
+  })
+
+  it('leaves the shared rank table (Portfolio\'s input) ranking the highest EPA 1st', () => {
+    const table = rankMetricsTable(buildTeamMetricsTable(loaded), ['defEpaPerPlay'])
+    expect(table.defEpaPerPlay).toEqual({ HIGH: 1, MID: 2, LOW: 3 })
+  })
+})

@@ -298,7 +298,7 @@ dp-v2 Slice 6b — `/teams/:abbr`, completing Slice 6. Reads `:abbr` itself via 
 
 `enrichmentMap.coaching` (not the full `enrichmentMap`) is threaded to this surface as an **explicit prop** from `App.jsx`, the same way Teams receives `playerRows` — this surface does not read `ProfileDataContext` (Market/Portfolio/Teams are all props-only; team detail follows the same pattern). An empty coaching payload for the resolved year — a real, realistic state, since the overlay is hand-authored and `scheme`/`injuries`/`notes` are 0-entry scaffolds — renders `DegradedBlock` (`kind="no-baseline"`).
 
-**Tabs and the Depth chart view.** `/teams/:abbr` carries an `Overview` / `Depth chart` tab strip under the title in every state; the active tab lives in the URL (`?view=depth`, anything else = Overview) and the pop-up's team name/logo deep-links to it (`teamLink.js`). The depth view does not wait on `careerStats` or `teamContextByYear`: it renders for any current team code, with `playersMap == null` as its only loading state. The body is `teams/DepthChart.jsx`, the same component the pop-up's Team tab renders. It opens with a `Usage` block above a `Depth chart` block. **Usage** (`teams/UsageSplit.jsx`) is a ranked list of games-played team shares, switched between `Targets` / `Carries` / `RZ targets` / `Fantasy points`: up to eight players at 2% or more, each with a position-coloured bar scaled to the top share and the share (plus the window count for targets, carries and RZ targets), then `· N g`, the games played in the window (fantasy points shows share and games), `Others` last without a bar; names open the pop-up. It is shown under every unit, is omitted without a window and reads `DegradedBlock(no-baseline)` when nobody has a share. The metric's definition and the window are in the `Usage` title's popover. In the depth chart block an `Offense` / `Defense` / `Special teams` switch shows one view at a time (default Offense). **Offense** is a formation (`teams/OffenceFormation.jsx`): LWR, SWR inside it, the five linemen on a dashed line of scrimmage, TE, RWR, then QB and RB; the field layout starts at 1180px (below it the same blocks stack as a list by position), and a field wider than its container scrolls inside the card. Each QB/RB/WR/TE slot shows its starter as a tile on a raised ground: headshot, name and injury code; then, on a row of its own under them (backups and injured tiles too), a position-rank chip in the top-12 / 13–24 / 25+ tier colour and season points; then `Age` · `Snaps` · `Dyn` columns (a QB has no `Snaps` column) and an owner footer. Backups are tiles of the same width with headshot, `#n` depth number, rank chip, points and owner (`Free agent` included); two are visible, then `+n more` expands the rest. The expander is collapsed on mount, except when the pop-up's subject is behind it. The subject is ringed wherever he sits. A name too long for its tile is clipped inside it, the full name on hover. The owner footer reads `Your team` (accent), the owner's name, or `Free agent`, and is absent while rosters are not loaded. In the field layout the outside columns (LWR, SWR, TE, RWR) and the line sit over two rows: LWR, TE and RWR span both, and QB and RB sit side by side under the line. A lineman is a small card — photo from Sleeper when his id resolves to a Sleeper player, else his ESPN photo by the oline `espnId`, else a neutral placeholder (his name then opens nothing) — with last name and slot, the rank-1 entry only; the line is a centred row, not spread across the field. Under the linemen sits a team line rank on the depth chart's window: `Pass pro` (team sacks ÷ dropbacks from Sleeper's team totals, lowest = 1st) and `Run block` (team yards before contact per carry, highest = 1st), each `<ordinal>` (`of <N>` on hover) with its value, `—` under 100 dropbacks / 75 carries or without team totals; both are proxies, as their popovers say, and neither takes a tier colour. **Defense** and **Special teams** are fixed-width slot cards (DL, LB, DB rows; K, P, LS) that wrap at phone width. Every number reads one window, named with the sources (Sleeper depth order; OL via nflverse with its date) in the `Depth chart` title's popover (no caption): Market's default (the live season when usable, else the newest completed season), with points and ranks on the pop-up rank rail's bases (live Sleeper weekly rows, or `careerStats`); an absent value reads `—`. Through the NFL postseason, until `careerStats` carries the season just played, the chart keeps that season while the rail shows the one before. A slot's starter is the first entry by `depth_chart_order` (null last). The slot is Sleeper's `depth_chart_position` code, not `position`; generic `DL`/`LB`/`DB` and unknown codes get their own labelled cards and nothing is dropped. Under the formation, inside its card, an `Injured` row shows dimmed tiles for the team's QB/RB/WR/TE who have no Sleeper depth slot and carry an injury tag (IR, Out, PUP …; status is not consulted, since Sleeper marks IR players Inactive): position and injury code at full contrast, then headshot, name, rank chip, points and owner, each name opening the pop-up. The row is absent when there are none. Sleeper's generic `OL` is not rendered — linemen come from `nflverse/oline` (latest state per team); an OL entry links to the pop-up only when its gsis/espn id resolves to a Sleeper player with an agreeing surname. A K card keeps the card fantasy layer (name opens the pop-up, owner or `Your team`, injury chip). The OL area renders `Loading…` while pending, `DegradedBlock(not-yet-accruing)` for an incomplete load, `DegradedBlock(no-baseline)` for a team absent from a complete one. A team with no depth entries at all renders one `DegradedBlock(no-baseline)`.
+**Tabs and the Depth chart view.** `/teams/:abbr` carries an `Overview` / `Depth chart` tab strip under the title in every state; the active tab lives in the URL (`?view=depth`, anything else = Overview) and the pop-up's team name/logo deep-links to it (`teamLink.js`). The depth view does not wait on `careerStats` or `teamContextByYear`: it renders for any current team code, with `playersMap == null` as its only loading state. The body is `teams/DepthChart.jsx`, the same component the pop-up's Team tab renders. It opens with a `Usage` block above a `Depth chart` block. **Usage** (`teams/UsageSplit.jsx`) is a ranked list of games-played team shares, switched between `Targets` / `Carries` / `RZ targets` / `Fantasy points`: up to eight players at 2% or more, each with a position-coloured bar scaled to the top share and the share (plus the window count for targets, carries and RZ targets), then `· N g`, the games played in the window (fantasy points shows share and games), `Others` last without a bar; names open the pop-up. It is shown under every unit, is omitted without a window and reads `DegradedBlock(no-baseline)` when nobody has a share. The metric's definition and the window are in the `Usage` title's popover. In the depth chart block an `Offense` / `Defense` / `Special teams` switch shows one view at a time (default Offense). **Offense** is a formation (`teams/OffenceFormation.jsx`): LWR, SWR inside it, the five linemen on a dashed line of scrimmage (it runs behind the OL block and does not show between the linemen), TE, RWR, then QB and RB; the field layout starts at 1180px (below it the same blocks stack as a list by position), and a field wider than its container scrolls inside the card. Each QB/RB/WR/TE slot shows its starter as a tile on a raised ground: headshot, name and injury code; then, on a row of its own under them (backups and injured tiles too), a position-rank chip in the top-12 / 13–24 / 25+ tier colour and season points; then `Age` · `Snaps` · `Dyn` columns (a QB has no `Snaps` column) and an owner footer. Backups are tiles of the same width with headshot, `#n` depth number, rank chip, points and owner (`Free agent` included); two are visible, then `+n more` expands the rest. The expander is collapsed on mount, except when the pop-up's subject is behind it. The subject is ringed wherever he sits. A name too long for its tile is clipped inside it, the full name on hover. The owner footer reads `Your team` (accent), the owner's name, or `Free agent`, and is absent while rosters are not loaded. In the field layout the outside columns (LWR, SWR, TE, RWR) and the line sit over two rows: LWR, TE and RWR span both, and QB and RB sit side by side under the line. A lineman is a small card — photo from Sleeper when his id resolves to a Sleeper player, else his ESPN photo by the oline `espnId`, else a neutral placeholder (his name then opens nothing) — with last name and slot, the rank-1 entry only; the line is a centred row, not spread across the field. Under the linemen sits a team line rank on the depth chart's window: `Pass pro` (team sacks ÷ dropbacks from Sleeper's team totals, lowest = 1st) and `Run block` (team yards before contact per carry, highest = 1st), each `<ordinal>` (`of <N>` on hover) with its value, `—` under 100 dropbacks / 75 carries or without team totals; both are proxies, as their popovers say, and neither takes a tier colour. **Defense** and **Special teams** are fixed-width slot cards (DL, LB, DB rows; K, P, LS) that wrap at phone width. Every number reads one window, named with the sources (Sleeper depth order; OL via nflverse with its date) in the `Depth chart` title's popover (no caption): Market's default (the live season when usable, else the newest completed season), with points and ranks on the pop-up rank rail's bases (live Sleeper weekly rows, or `careerStats`); an absent value reads `—`. Through the NFL postseason, until `careerStats` carries the season just played, the chart keeps that season while the rail shows the one before. A slot's starter is the first entry by `depth_chart_order` (null last). The slot is Sleeper's `depth_chart_position` code, not `position`; generic `DL`/`LB`/`DB` and unknown codes get their own labelled cards and nothing is dropped. Under the formation, inside its card, an `Injured` row shows dimmed tiles for the team's QB/RB/WR/TE who have no Sleeper depth slot and carry an injury tag (IR, Out, PUP …; status is not consulted, since Sleeper marks IR players Inactive): position and injury code at full contrast, then headshot, name, rank chip, points and owner, each name opening the pop-up. The row is absent when there are none. Sleeper's generic `OL` is not rendered — linemen come from `nflverse/oline` (latest state per team); an OL entry links to the pop-up only when its gsis/espn id resolves to a Sleeper player with an agreeing surname. A K card keeps the card fantasy layer (name opens the pop-up, owner or `Your team`, injury chip). The OL area renders `Loading…` while pending, `DegradedBlock(not-yet-accruing)` for an incomplete load, `DegradedBlock(no-baseline)` for a team absent from a complete one. A team with no depth entries at all renders one `DegradedBlock(no-baseline)`.
 
 **Three states**, matching the Teams index's own gate exactly (`loaded` first, or a valid team flashes degraded before the eager effect resolves): `loaded===false` → the loading line; `loaded===true` with the current season's teamContext load absent or incomplete → `DegradedBlock` (`not-yet-accruing`); `loaded===true` and the season is complete but the abbr is absent from its `teams` → `DegradedBlock` (`never-available`) — an unknown or historical `:abbr` lands here, never a crash or a redirect.
 
@@ -423,54 +423,50 @@ when that section shows its no-qualifying-seasons block.
 
 ### Environment (dp-v2 Slice 4c)
 
-**Environment card** (Team tab; `dp/EnvironmentSection.jsx`, helpers in `src/utils/environment.js`) — the last
-piece of Slice 4, and the family's first rendering consumer anywhere in `src/` of teamcontext's
-`off.*`/`def.*` shape (previously loader-only). `App.jsx`'s existing `teamContext` effect (Slice 2)
-was widened in this slice from `dataSeason`-only to a **five-season window**
-(`Promise.allSettled`-batched, one merged setter write). The section's inputs are `careerStats`,
-`teamContextByYear`, the open player's id and `envAxisSeasons`.
+**Environment card** (Team tab; `dp/EnvironmentSection.jsx`, helpers in `src/utils/teamSnapshot.js` and
+`src/utils/environment.js`) — one team, one season, as stat tiles. It reads teamcontext's `off.*`/`def.*`
+shape from `teamContextByYear`.
 
-Four series metrics, each a REG-only season aggregate — `computeTeamSeasonMetrics` filters to
-`seasonType === 'REG'`, sums the counting components across a team's games that season, then
-divides (never sums a stored rate, CR-10's rule):
-- **PROE** — `(off.passPlays ÷ off.plays) − (off.proeXpassSum ÷ off.proePlays)`, a **difference**,
-  `signed` mode. The denominator is `proePlays`, not the also-present `proePassPlays` — verified
-  against real `nflverse/teamcontext/2025.json` (ARI week 1: `37/61 − 36.561/61 = +0.0072`, matching
-  the stored `proe` of `0.007`; pairing with `proePassPlays` gives `−0.3816`, nonsense).
-  `src/api/teamContext.js`'s header comment paired the fields wrongly until this slice fixed it —
-  it was the only in-repo record of the pairing.
-- **Pace** — `Σ off.neutralSeconds ÷ Σ off.neutralGaps`, `scaled` mode, **lower is better** — its
-  league rank is computed in the opposite direction from the other three metrics here.
-- **Success rate** — `off.successes ÷ off.successPlays` (NOT `÷ off.plays`, which returns ≈1.0 for
-  every team), `scaled` mode.
-- **Red-zone TD rate** — `off.rzTdTrips ÷ off.rzTrips`, `scaled` mode.
+**Which season and team** (`pickSnapshotSeason`). The live season is `dataSeason + 1` (the season App loads),
+taken when that teamcontext load is `complete` and the player's current Sleeper team resolves in it
+(`normalizeTeamForSchedule` then `eraTeam`). Otherwise the newest completed season on `envAxisSeasons` (the
+last five **league** seasons) where `resolvePlayerTeam` finds his team and that season's load is `complete`
+and carries it. A free agent or a team missing from the live load falls back to the completed season.
 
-**Its own axis, not 4b's** — `envAxisSeasons` (computed once in `PlayerDetailModal.jsx`) is
-`Object.keys(careerStats).sort().slice(-5)`, the last five **league** seasons — the same window
-`App.jsx`'s loader effect requests — not `axisSeasons` (4b's `careerHistory.slice(-5)`, the
-player's last five seasons *with data*). For an older player those two sets can be entirely
-disjoint, which would make every Environment bar a void slot if the section reused 4b's axis.
-Per season, the player's team is resolved via `resolvePlayerTeam`. The "Team by season" line was
-removed: that axis is the league window, not the player's seasons; a per-season team display returns on
-Overview in a later slice. A season with no resolved
-team, or with `teamContextByYear[season]` absent or `complete !== true`, is a per-metric void slot.
-If the player's team resolves in **none** of the loaded seasons, the whole section renders a
-`DegradedBlock` (`not-yet-accruing`) instead of five empty splits, mirroring 4b's
-`UsageEfficiencySection` empty-axis precedent.
+**Header.** The card title carries the team logo, team code (Sleeper domain) and season; `so far` is appended
+only while the live season shown is the in-progress `nflState` season.
 
-**League median and rank** (`computeLeagueStanding`) come from the *same loaded season's* full
-32-team `teams` object — no extra fetch, and always the same season as the value being ranked.
-The rank column reads `<ordinal>`, with `of <N>` on hover.
+**Tiles**, in five groups: Passing (pass EPA/play, PROE), Rushing (rush EPA/play), Offense (EPA/play, success
+rate, plays/game, pace), Red zone (trips/game, TD rate) and Game script (points/game, points allowed/game,
+margin/game, defense EPA allowed). Each tile is a value and the league rank, tier-coloured by `finishBand`.
+The rank's hover reads `<ordinal> of <N> · league median <value>`, plus a volume note on the points-allowed,
+margin and defense-EPA tiles; those three ranks stay uncoloured, since a high rank is good for the team but
+cuts or shifts the player's volume. Labels open their glossary definition. A metric with no value reads `—`
+with no rank.
 
-A **splits block** beneath the series (current season only, not a trend): `off.epaSum÷epaPlays`
-with a pass/rush split (`passEpaSum÷passEpaPlays` / `rushEpaSum÷rushEpaPlays`), `Σ plays ÷ games`,
-`Σ pointsScored ÷ games`, and the player's own defense's `def.epaSum÷epaPlays` — captioned with its
-polarity (negative = the defense playing well, which is *bad* for the player's own offensive
-volume) rather than coloured by the offensive rows' up/down convention, since the sign means the
-opposite thing here.
+Each value is a REG-only season aggregate — `computeTeamSeasonMetrics` filters to `seasonType === 'REG'`,
+sums the counting components across a team's games that season, then divides (never sums a stored rate,
+CR-10's rule):
+- **PROE** — `(off.passPlays ÷ off.plays) − (off.proeXpassSum ÷ off.proePlays)`, a **difference**. The
+  denominator is `proePlays`, not the also-present `proePassPlays` — verified against real
+  `nflverse/teamcontext/2025.json` (ARI week 1: `37/61 − 36.561/61 = +0.0072`, matching the stored `proe`
+  of `0.007`; pairing with `proePassPlays` gives `−0.3816`, nonsense).
+- **Pace** — `Σ off.neutralSeconds ÷ Σ off.neutralGaps`, **lower is better**.
+- **Success rate** — `off.successes ÷ off.successPlays` (NOT `÷ off.plays`, which returns ≈1.0 for every team).
+- **Red-zone TD rate** — `off.rzTdTrips ÷ off.rzTrips`.
 
-No badge: the display-only wording is in the `Environment` title's popover. Guarded by `teamContextViewOnly.test.js` (unedited, still
-green) — none of this reaches projection or scoring.
+**League median and rank** (`computeLeagueStanding`) come from the *same loaded season's* full 32-team
+`teams` object — no extra fetch. Values and ranks go through the same helpers as the Overview heatmap, so
+shared metrics match. Points allowed and defense EPA allowed rank lower = 1st, declared locally in
+`teamSnapshot.js` and passed as `computeLeagueStanding`'s `lowerIsBetter`. The shared `LOWER_IS_BETTER` set
+is unchanged, because My Team's offences table ranks defense EPA through `rankMetricsTable` and colours rank
+1 as the worst defense.
+
+**Graceful absence.** With no season to show, the card renders a `DegradedBlock` (`not-yet-accruing`): when
+his team resolves in none of the `envAxisSeasons`, the text names the loaded window; when it resolves but no
+season's load is complete or carries the team, it says no complete team data is loaded.
+
+No badge: the display-only wording is in the `Environment` title's popover. Guarded by `teamContextViewOnly.test.js` — none of this reaches projection or scoring.
 
 ### Tab strip and multi-open (1b Slice v)
 
@@ -524,7 +520,7 @@ dp-v2 Slice 1 landed five shared primitives and one pure util, all shipped unuse
 exercised only by their own tests — pending real consumers with real data behind them. `CoveragePips`
 and `DegradedBlock` gained their first consumer in dp-v2 Slice 4a (Distribution's pooled-game-count
 pips; both new sections' degraded states). `DefinitionPopover` gained its first in
-dp-v2 Slice 4b (the Usage tab's grid); `SeriesBars` is consumed by `dp/EnvironmentSection.jsx` and the
+dp-v2 Slice 4b (the Usage tab's grid); `SeriesBars` is consumed by the
 teams surfaces. `TrendCell` remains unused,
 reserved for a later slice. This section documents the vocabulary so later slices wire into it
 rather than reinvent it.
@@ -579,8 +575,8 @@ the baseline, never a filled stub. `SeriesBars` never pads to a fixed length and
 `0` for a null; `'signed'` mode draws a real zero axis (positives above / negatives below a 1px
 `dp-muted-2` rule) — required for series like PROE/EPA where a floored negative would render as the
 same small positive stub that means *measured zero*, the exact confusion void slots exist to
-prevent. `'signed'` mode's first real consumer is dp-v2 Slice 4c's PROE row
-(`dp/EnvironmentSection.jsx`) — every dp-v2 Slice 4b series before it used `'scaled'` only.
+prevent. `'signed'` mode is consumed by `teams/TeamDetail.jsx`'s
+signed metric cards.
 
 ---
 
